@@ -93,23 +93,28 @@
   body {
     --font-main: 'Special Elite Cyrillic', 'Courier New', monospace;
     --font-num: 'Special Elite Cyrillic', 'Courier New', monospace;
-    --font-scale: 1.10;
+    --font-base: 1.10;
+    /* Пользовательский масштаб из настроек: 1 = 100%.
+       Итоговый множитель — свой у шрифта, умноженный на пользовательский,
+       поэтому все размеры в вёрстке менять не нужно. */
+    --user-scale: 1;
+    --font-scale: calc(var(--font-base) * var(--user-scale));
   }
   body.font-doklad {
     --font-main: 'DXDoklad10M', 'Courier New', monospace;
     --font-num: 'DXDoklad10M', 'Courier New', monospace;
-    --font-scale: 1.04;
+    --font-base: 1.04;
   }
   body.font-buira {
     --font-main: 'Buira', cursive;
     --font-num: 'Buira', cursive;
-    --font-scale: 1.20;
+    --font-base: 1.20;
     --ink-stroke: 0;
   }
   body.font-mateur {
     --font-main: 'Mateur', cursive;
     --font-num: 'Mateur', cursive;
-    --font-scale: 1.04;
+    --font-base: 1.04;
     --ink-stroke: 0;
   }
 
@@ -1019,6 +1024,7 @@
   .export-choice .ec-hint {
     font-size: calc(12px * var(--font-scale)); color: var(--muted); margin-top: 3px;
   }
+  .rating-display .size-reset { margin-left: auto; padding: 6px 12px; }
   .font-sample {
     color: var(--text);
     line-height: 1.25; margin-bottom: 10px;
@@ -1363,6 +1369,15 @@
     <h3 class="section-title">Шрифт</h3>
     <div class="theme-grid" id="font-grid"></div>
 
+    <h3 class="section-title">Размер шрифта</h3>
+    <div class="rating-box">
+      <div class="rating-display">
+        <span class="num" id="font-size-num">100%</span>
+        <button type="button" class="secondary size-reset" id="font-size-reset">Сбросить</button>
+      </div>
+      <input type="range" id="font-size-range" min="70" max="160" step="5" value="100">
+    </div>
+
     <h3 class="section-title">Прочитано — импорт из CSV</h3>
     <p style="color: var(--muted); font-size: 13px; margin-bottom: 12px;">
       Столбцы: название, автор, оценка, дата. Если даты нет — в таблице появится прочерк. Книги добавятся к уже существующим.
@@ -1450,6 +1465,26 @@ const FONTS = [
 const FONT_SAMPLE = 'Читательский дневник';
 const FONT_KEY = 'reading-journal-font';
 const DEFAULT_FONT = 'elite';
+const FONT_SIZE_KEY = 'reading-journal-font-size';
+const SIZE_MIN = 70, SIZE_MAX = 160, SIZE_STEP = 5;
+
+/* Пользовательский размер шрифта в процентах; 100% — исходный */
+function userFontPercent() {
+  const v = parseInt(localStorage.getItem(FONT_SIZE_KEY), 10);
+  if (!v || v < SIZE_MIN || v > SIZE_MAX) return 100;
+  return v;
+}
+function userFontScale() { return userFontPercent() / 100; }
+
+function applyFontSize(percent) {
+  const p = Math.min(SIZE_MAX, Math.max(SIZE_MIN, Math.round(percent / SIZE_STEP) * SIZE_STEP));
+  localStorage.setItem(FONT_SIZE_KEY, p);
+  document.body.style.setProperty('--user-scale', (p / 100).toFixed(2));
+  const label = document.getElementById('font-size-num');
+  if (label) label.textContent = p + '%';
+  const input = document.getElementById('font-size-range');
+  if (input && +input.value !== p) input.value = p;
+}
 
 function applyFont(id) {
   const font = FONTS.find(f => f.id === id) ? id : DEFAULT_FONT;
@@ -1484,6 +1519,7 @@ function renderFontGrid() {
 }
 
 applyFont(localStorage.getItem(FONT_KEY) || DEFAULT_FONT);
+applyFontSize(userFontPercent());
 
 /* ============ ДАННЫЕ ============ */
 const STORAGE_KEY = 'reading-journal-v2';
@@ -1631,9 +1667,13 @@ document.getElementById('fab-add').addEventListener('click', () => {
   setTimeout(() => document.getElementById('f-title').focus(), 100);
 });
 
+document.getElementById('font-size-range').addEventListener('input', e => applyFontSize(+e.target.value));
+document.getElementById('font-size-reset').addEventListener('click', () => applyFontSize(100));
+
 document.getElementById('fab-settings').addEventListener('click', () => {
   renderThemeGrid();
   renderFontGrid();
+  applyFontSize(userFontPercent());
   document.getElementById('settings-modal').classList.add('active');
 });
 
@@ -2653,10 +2693,11 @@ function storyDecor(ctx, W, H, winter) {
 }
 
 function layoutStoryPages(ctx, list, fam, innerW, availH, noRating) {
+  // кегль тот же, что в интерфейсе: базовый × масштаб из настроек
   /* Один и тот же кегль на всех картинках, независимо от числа книг —
      так экспорт за разные месяцы выглядит одинаково. Если список не влезает,
      он продолжается на следующей картинке; пустое место внизу — это нормально. */
-  const SIZE = 42;
+  const SIZE = Math.round(42 * userFontScale());
   const AUTHOR_SIZE = Math.round(SIZE * 0.6);
   const RATING_SIZE = Math.round(SIZE * 1.02);
   const GAP = Math.round(SIZE * 0.85);
@@ -2726,7 +2767,8 @@ async function storyReady() {
       text: '#141414', dim: '#3a3a3a', muted: '#6b6b6b',
       primary: accent, primRgb,
       border: 'rgba(0, 0, 0, 0.30)', sep: 'rgba(0, 0, 0, 0.14)',
-      marker: '#141414', paper: true, mono: F.mono, winter: false, ink: inkStrokeEm()
+      marker: '#141414', paper: true, mono: F.mono, winter: false,
+      ink: inkStrokeEm(), us: userFontScale()
     };
   }
   return {
@@ -2741,6 +2783,7 @@ async function storyReady() {
     paper: false,
     mono: false,
     ink: inkStrokeEm(),
+    us: userFontScale(),
     winter: document.body.classList.contains('theme-winter')
   };
 }
@@ -2834,15 +2877,31 @@ function storyCanvas(S) {
   return { canvas, ctx };
 }
 
+/* Подбирает кегль так, чтобы строка уложилась в заданную ширину.
+   Заголовок не переносится, поэтому при крупном шрифте его надо ужать. */
+function fitFontSize(ctx, text, fam, startSize, maxW) {
+  let size = startSize;
+  while (size > 12) {
+    ctx.font = `${size}px ${fam}`;
+    if (ctx.measureText(text).width <= maxW) break;
+    size -= 1;
+  }
+  return size;
+}
+
 function storyHeader(ctx, S, title, subtitle) {
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
-  ctx.font = `74px ${S.fam}`;
-  inkText(ctx, S, title, STORY_PAD, 170, 74, S.primary);
+  const innerW = STORY_W - STORY_PAD * 2;
+
+  const hSize = fitFontSize(ctx, title, S.fam, Math.round(74 * S.us), innerW);
+  ctx.font = `${hSize}px ${S.fam}`;
+  inkText(ctx, S, title, STORY_PAD, 170, hSize, S.primary);
 
   if (subtitle) {
-    ctx.font = `34px ${S.fam}`;
-    inkText(ctx, S, subtitle, STORY_PAD, 232, 34, S.dim);
+    const sSize = fitFontSize(ctx, subtitle, S.fam, Math.round(34 * S.us), innerW);
+    ctx.font = `${sSize}px ${S.fam}`;
+    inkText(ctx, S, subtitle, STORY_PAD, 232, sSize, S.dim);
   }
 
   ctx.strokeStyle = S.border;
@@ -2997,8 +3056,9 @@ function storyMonthRows(ctx, S, opts) {
     const cy = top + i * rowH + rowH / 2;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = `30px ${S.fam}`;
-    inkText(ctx, S, MONTHS_SHORT[i], STORY_PAD, cy, 30, S.muted);
+    const mSize = Math.round(30 * S.us);
+    ctx.font = `${mSize}px ${S.fam}`;
+    inkText(ctx, S, MONTHS_SHORT[i], STORY_PAD, cy, mSize, S.muted);
     draw(i, cy, barH, trackX, trackW);
   }
   ctx.textBaseline = 'alphabetic';
@@ -3040,8 +3100,9 @@ async function renderCountChartStory() {
         ctx.strokeRect(trackX + 0.75, cy - barH / 2 + 0.75, w - 1.5, barH - 1.5);
       }
       ctx.textAlign = 'right';
-      ctx.font = `32px ${S.fam}`;
-      inkText(ctx, S, String(c), STORY_W - STORY_PAD, cy, 32, c > 0 ? exportScaleColor(t, S) : S.muted);
+      const nSize = Math.round(32 * S.us);
+      ctx.font = `${nSize}px ${S.fam}`;
+      inkText(ctx, S, String(c), STORY_W - STORY_PAD, cy, nSize, c > 0 ? exportScaleColor(t, S) : S.muted);
       ctx.textAlign = 'left';
     }
   });
@@ -3072,8 +3133,9 @@ async function renderRatingChartStory() {
 
   // подписи шкалы оценок сверху
   ctx.textAlign = 'center';
-  ctx.font = `24px ${S.fam}`;
-  [2, 4, 6, 8, 10].forEach(v => inkText(ctx, S, String(v), posOf(v), 338, 24, S.muted));
+  const aSize = Math.round(24 * S.us);
+  ctx.font = `${aSize}px ${S.fam}`;
+  [2, 4, 6, 8, 10].forEach(v => inkText(ctx, S, String(v), posOf(v), 338, aSize, S.muted));
   ctx.textAlign = 'left';
 
   storyMonthRows(ctx, S, {
