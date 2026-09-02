@@ -536,7 +536,54 @@
     overflow-x: auto;   /* на узком экране таблица прокручивается, а не сжимается */
   }
   /* «Хочу прочитать» — 7 колонок, на телефоне нужна прокрутка */
-  #wishlist-container table { min-width: 820px; }
+  /* «Хочу прочитать»: название к автору 1 к 2.
+     Колонкам с галочками ужаты отступы — иначе они продавливают свою
+     минимальную ширину и отбирают её у колонки автора, ломая пропорцию.
+     Проценты подобраны так, чтобы итоговая отрисовка давала ровно 1:2. */
+  #wishlist-container table { min-width: 900px; table-layout: fixed; }
+  #wishlist-container th:nth-child(1), #wishlist-container td:nth-child(1) { width: 16.5%; }
+  #wishlist-container th:nth-child(2), #wishlist-container td:nth-child(2) { width: 36.5%; }
+  #wishlist-container th:nth-child(3), #wishlist-container td:nth-child(3) { width: 8%; }
+  #wishlist-container th:nth-child(4), #wishlist-container td:nth-child(4) { width: 9%; }
+  #wishlist-container th:nth-child(5), #wishlist-container td:nth-child(5) { width: 9%; }
+  /* колонка кнопок сужена до их фактической ширины — освободившееся
+     место отдано названию и автору, пропорция 1:2 сохранена.
+     При крупном шрифте кнопки переносятся на вторую строку,
+     а не вылезают за колонку. */
+  #wishlist-container th:nth-child(6), #wishlist-container td:nth-child(6) { width: 21%; }
+  #wishlist-container td.actions, #shelf-container td.actions {
+    white-space: normal;
+  }
+  #wishlist-container td.actions button, #shelf-container td.actions button {
+    margin-bottom: 3px;
+  }
+  #wishlist-container thead th { white-space: normal; }
+
+  /* Книжный шкаф: та же пропорция названия к автору 1 к 2 */
+  #shelf-container table { min-width: 760px; table-layout: fixed; }
+  #shelf-container th:nth-child(1), #shelf-container td:nth-child(1) { width: 14%; }
+  #shelf-container th:nth-child(2), #shelf-container td:nth-child(2) { width: 31%; }
+  #shelf-container th:nth-child(3), #shelf-container td:nth-child(3) { width: 15%; }
+  #shelf-container th:nth-child(4), #shelf-container td:nth-child(4) { width: 15%; }
+  #shelf-container th:nth-child(5), #shelf-container td:nth-child(5) { width: 15%; }
+  #shelf-container th:nth-child(6), #shelf-container td:nth-child(6) { width: 10%; }
+  #shelf-container thead th { white-space: normal; }
+  #shelf-container th:nth-child(n+3):nth-child(-n+5),
+  #shelf-container td:nth-child(n+3):nth-child(-n+5) {
+    padding-left: 6px; padding-right: 6px;
+  }
+  /* Книга, которую читаю прямо сейчас */
+  #shelf-container tbody tr.now-reading td.title {
+    color: var(--primary);
+    box-shadow: inset 3px 0 0 var(--primary);
+  }
+  /* Уже прочитанные отходят на второй план */
+  #shelf-container tbody tr.done td.title,
+  #shelf-container tbody tr.done td.author { opacity: 0.6; }
+  #wishlist-container th:nth-child(n+3):nth-child(-n+5),
+  #wishlist-container td:nth-child(n+3):nth-child(-n+5) {
+    padding-left: 6px; padding-right: 6px;
+  }
   table {
     width: 100%;
     border-collapse: collapse;
@@ -657,6 +704,8 @@
     color: var(--muted); flex-wrap: wrap;
   }
   .chart-legend .item { display: flex; align-items: center; gap: 6px; }
+  .chart-legend label { text-transform: none; letter-spacing: normal; font-size: inherit; }
+  .chart-legend select { padding: 6px 10px; font-size: calc(13px * var(--font-scale)); }
   .chart-legend .swatch-range {
     width: 12px; height: 12px;
     background: linear-gradient(to top, var(--secondary-soft), var(--primary));
@@ -1025,6 +1074,14 @@
     font-size: calc(12px * var(--font-scale)); color: var(--muted); margin-top: 3px;
   }
   .rating-display .size-reset { margin-left: auto; padding: 6px 12px; }
+  .fav-tier { margin-bottom: 30px; }
+  .fav-tier:last-child { margin-bottom: 0; }
+  .fav-tier-title {
+    font-family: var(--font-num);
+    font-size: calc(21px * var(--font-scale));
+    margin-right: auto;
+  }
+  .fav-tier .md-head .counter { margin-right: 4px; }
   .font-sample {
     color: var(--text);
     line-height: 1.25; margin-bottom: 10px;
@@ -1093,6 +1150,7 @@
     <button data-tab="authors">Авторы</button>
     <button data-tab="stats">Статистика</button>
     <button data-tab="wishlist">Хочу прочитать</button>
+    <button data-tab="shelf">Книжный шкаф</button>
   </nav>
 
   <!-- ПРОЧИТАНО -->
@@ -1126,10 +1184,6 @@
   <section id="tab-favorites" class="tab-content">
     <div class="stats-summary">
       <div class="stat-card"><span class="value" id="favorites-count">0</span><div class="label">Любимых книг</div></div>
-    </div>
-    <div class="md-head">
-      <span class="counter" id="favorites-counter"></span>
-      <button class="secondary" onclick="askExportFormat(downloadFavoritesStory)">Скачать</button>
     </div>
     <div id="favorites-container"></div>
   </section>
@@ -1196,7 +1250,13 @@
     </div>
 
     <div class="chart-section">
-      <h3 style="margin-bottom: 20px">Распределение оценок</h3>
+      <div class="chart-header">
+        <h3>Распределение оценок</h3>
+        <div class="chart-legend">
+          <select id="dist-year"></select>
+          <button class="secondary" onclick="askExportFormat(downloadRatingDistStory)">Скачать</button>
+        </div>
+      </div>
       <div class="rating-dist" id="rating-dist"></div>
     </div>
   </section>
@@ -1206,6 +1266,14 @@
     <div id="wishlist-container"></div>
     <h3 class="shelf-corner-title">Самый дальний угол полки</h3>
     <div id="trash-container"></div>
+  </section>
+
+  <!-- КНИЖНЫЙ ШКАФ -->
+  <section id="tab-shelf" class="tab-content">
+    <div class="stats-summary">
+      <div class="stat-card"><span class="value" id="shelf-count">0</span><div class="label">Книг на полке</div></div>
+    </div>
+    <div id="shelf-container"></div>
   </section>
 </div>
 
@@ -1255,6 +1323,7 @@
         </div>
       </div>
       <input type="hidden" id="f-wishlist-origin" value="">
+      <input type="hidden" id="f-shelf-origin" value="">
       <div class="modal-actions">
         <button type="submit" class="primary">Добавить</button>
         <button type="button" class="secondary" data-close="add-modal">Отмена</button>
@@ -1337,12 +1406,38 @@
         <label class="checkbox-label"><input type="checkbox" id="w-soon"> скоро выйдет</label>
       </div>
       <div class="form-group">
-        <label class="checkbox-label"><input type="checkbox" id="w-paper"> есть бумажная</label>
+        <label class="checkbox-label"><input type="checkbox" id="w-started"> начала читать</label>
       </div>
       <input type="hidden" id="w-id" value="">
       <div class="modal-actions">
         <button type="submit" class="primary" id="w-submit">Добавить</button>
         <button type="button" class="secondary" data-close="wishlist-modal">Отмена</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Модалка: книжный шкаф -->
+<div class="modal-bg" id="shelf-modal">
+  <div class="modal">
+    <button class="modal-close-btn" data-close="shelf-modal">×</button>
+    <h2 id="shelf-modal-title">Книжный шкаф</h2>
+    <form id="shelf-form">
+      <div class="form-group">
+        <label>Название <span class="req">*</span></label>
+        <input type="text" id="sh-title" required>
+      </div>
+      <div class="form-group">
+        <label>Автор <span class="req">*</span></label>
+        <input type="text" id="sh-author" required>
+      </div>
+      <div class="form-group">
+        <label class="checkbox-label"><input type="checkbox" id="sh-collection"> сборник нескольких авторов</label>
+      </div>
+      <input type="hidden" id="sh-id" value="">
+      <div class="modal-actions">
+        <button type="submit" class="primary" id="sh-submit">Добавить</button>
+        <button type="button" class="secondary" data-close="shelf-modal">Отмена</button>
       </div>
     </form>
   </div>
@@ -1525,9 +1620,11 @@ applyFontSize(userFontPercent());
 const STORAGE_KEY = 'reading-journal-v2';
 const WISHLIST_KEY = 'reading-journal-wishlist-v1';
 const TRASH_KEY = 'reading-journal-trash-v1';
+const SHELF_KEY = 'reading-journal-shelf-v1';
 let books = loadBooks();
 let wishlist = loadList(WISHLIST_KEY);
 let trash = loadList(TRASH_KEY);
+let shelf = loadList(SHELF_KEY);
 
 function loadBooks() {
   try {
@@ -1546,6 +1643,7 @@ function loadList(key) {
 function saveBooks() { localStorage.setItem(STORAGE_KEY, JSON.stringify(books)); }
 function saveWishlist() { localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlist)); }
 function saveTrash() { localStorage.setItem(TRASH_KEY, JSON.stringify(trash)); }
+function saveShelf() { localStorage.setItem(SHELF_KEY, JSON.stringify(shelf)); }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
 /* ============ ЛИСТЬЯ / СНЕГ ============ */
@@ -1611,6 +1709,7 @@ function refreshActiveTab() {
   else if (activeTab === 'books') renderBooks();
   else if (activeTab === 'favorites') renderFavorites();
   else if (activeTab === 'wishlist') renderWishlist();
+  else if (activeTab === 'shelf') renderShelf();
 }
 
 document.querySelectorAll('nav.tabs button').forEach(btn => {
@@ -1654,6 +1753,7 @@ document.getElementById('f-date').value = today.toISOString().slice(0, 7);
 
 document.getElementById('fab-add').addEventListener('click', () => {
   if (activeTab === 'wishlist') { openWishModal(null); return; }
+  if (activeTab === 'shelf') { openShelfModal(null); return; }
   document.getElementById('f-title').value = '';
   document.getElementById('f-author').value = '';
   document.getElementById('f-collection').checked = false;
@@ -1696,6 +1796,12 @@ document.getElementById('add-form').addEventListener('submit', e => {
   };
   books.push(book);
   saveBooks();
+  const shelfOrigin = document.getElementById('f-shelf-origin').value;
+  if (shelfOrigin) {
+    const item = shelf.find(x => x.id === shelfOrigin);
+    if (item) { item.read = true; item.bookId = book.id; saveShelf(); }
+    document.getElementById('f-shelf-origin').value = '';
+  }
   const originId = document.getElementById('f-wishlist-origin').value;
   if (originId) {
     wishlist = wishlist.filter(w => w.id !== originId);
@@ -1705,6 +1811,7 @@ document.getElementById('add-form').addEventListener('submit', e => {
   document.getElementById('add-modal').classList.remove('active');
   renderBooks();
   if (activeTab === 'wishlist') renderWishlist();
+  if (activeTab === 'shelf') renderShelf();
   toast('Книга добавлена');
 });
 
@@ -1929,9 +2036,12 @@ function renderAuthors() {
 }
 
 /* ============ ЛЮБИМЫЕ КНИГИ ============ */
-/* Любимые книги: сначала авторы, которых в списке больше */
-function favoritesSorted() {
-  const favs = books.filter(b => b.rating === 10);
+/* Любимые книги делятся на три ступени по баллу */
+const FAVORITE_TIERS = [10, 9.5, 9];
+
+/* Книги с заданным баллом: сначала авторы, которых в списке больше */
+function favoritesSorted(rating) {
+  const favs = books.filter(b => b.rating === rating);
   const authorCounts = {};
   favs.forEach(b => {
     const key = b.author.trim();
@@ -1943,33 +2053,44 @@ function favoritesSorted() {
   });
 }
 
+/* «10/10», «9,5/10», «9/10» — без лишнего нуля у целых */
+function tierLabel(rating) { return formatRating(rating).replace(/,0$/, ''); }
+function tierTitle(rating) { return `${tierLabel(rating)}/10`; }
+
 function renderFavorites() {
   const container = document.getElementById('favorites-container');
-  const favs = favoritesSorted();
-  document.getElementById('favorites-count').textContent = favs.length;
-  document.getElementById('favorites-counter').textContent =
-    favs.length ? `${favs.length} ${plural(favs.length, 'книга', 'книги', 'книг')}` : '';
+  const groups = FAVORITE_TIERS.map(r => ({ rating: r, list: favoritesSorted(r) }));
+  const total = groups.reduce((n, g) => n + g.list.length, 0);
+  document.getElementById('favorites-count').textContent = total;
 
-  if (favs.length === 0) {
-    container.innerHTML = `<div class="empty-state"><h3>Пока нет любимых книг</h3><p>Поставьте книге 10 баллов, и она появится здесь</p></div>`;
+  if (total === 0) {
+    container.innerHTML = `<div class="empty-state"><h3>Пока нет любимых книг</h3><p>Сюда попадают книги с оценкой 9 и выше</p></div>`;
     return;
   }
 
-  container.innerHTML = `
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Название</th><th>Автор</th></tr></thead>
-        <tbody>
-          ${favs.map(b => `
-            <tr>
-              <td class="title">${escapeHtml(b.title)}</td>
-              <td class="author">${escapeHtml(b.author)}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
+  container.innerHTML = groups.map(({ rating, list }) => `
+    <div class="fav-tier">
+      <div class="md-head">
+        <h3 class="fav-tier-title" style="color:${ratingColor(rating, true)}">${tierTitle(rating)}</h3>
+        <span class="counter">${list.length ? `${list.length} ${plural(list.length, 'книга', 'книги', 'книг')}` : ''}</span>
+        ${list.length ? `<button class="secondary" onclick="askExportFormat(() => downloadFavoritesStory(${rating}))">Скачать</button>` : ''}
+      </div>
+      ${list.length ? `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Название</th><th>Автор</th></tr></thead>
+            <tbody>
+              ${list.map(b => `
+                <tr>
+                  <td class="title">${escapeHtml(b.title)}</td>
+                  <td class="author">${escapeHtml(b.author)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>` : `<div class="empty-inline">Пока ничего с такой оценкой</div>`}
     </div>
-  `;
+  `).join('');
 }
 
 /* ============ ХОЧУ ПРОЧИТАТЬ ============ */
@@ -1983,7 +2104,7 @@ function openWishModal(id) {
   document.getElementById('w-priority').value = prio;
   document.getElementById('w-priority-num').textContent = formatRating(prio);
   document.getElementById('w-soon').checked = item ? !!item.comingSoon : false;
-  document.getElementById('w-paper').checked = item ? !!item.hasPaper : false;
+  document.getElementById('w-started').checked = item ? !!item.started : false;
   document.getElementById('wishlist-modal-title').textContent = item ? 'Редактировать книгу' : 'Хочу прочитать';
   document.getElementById('w-submit').textContent = item ? 'Сохранить' : 'Добавить';
   document.getElementById('wishlist-modal').classList.add('active');
@@ -2001,13 +2122,13 @@ document.getElementById('wishlist-form').addEventListener('submit', e => {
     isCollection: document.getElementById('w-collection').checked,
     priority: parseFloat(document.getElementById('w-priority').value),
     comingSoon: document.getElementById('w-soon').checked,
-    hasPaper: document.getElementById('w-paper').checked
+    started: document.getElementById('w-started').checked
   };
   const existing = id ? wishlist.find(w => w.id === id) : null;
   if (existing) {
     Object.assign(existing, fields);
   } else {
-    wishlist.push({ id: uid(), started: false, ...fields });
+    wishlist.push({ id: uid(), ...fields });
   }
   saveWishlist();
   document.getElementById('wishlist-modal').classList.remove('active');
@@ -2039,7 +2160,6 @@ function renderWishlist() {
               <th>Автор</th>
               <th class="num">Хочу</th>
               <th class="check-col">Скоро выйдет</th>
-              <th class="check-col">Есть бумажная</th>
               <th class="check-col">Начала читать</th>
               <th></th>
             </tr>
@@ -2051,7 +2171,6 @@ function renderWishlist() {
                 <td class="author">${escapeHtml(w.author)}</td>
                 <td class="rating" style="color:${ratingColor(wishPriority(w), true)}">${formatRating(wishPriority(w))}</td>
                 <td class="check"><input type="checkbox" ${w.comingSoon ? 'checked' : ''} onchange="toggleWishFlag('${w.id}','comingSoon',this.checked)"></td>
-                <td class="check"><input type="checkbox" ${w.hasPaper ? 'checked' : ''} onchange="toggleWishFlag('${w.id}','hasPaper',this.checked)"></td>
                 <td class="check"><input type="checkbox" ${w.started ? 'checked' : ''} onchange="toggleWishFlag('${w.id}','started',this.checked)"></td>
                 <td class="actions">
                   <button onclick="editWish('${w.id}')">Изм.</button>
@@ -2149,6 +2268,204 @@ function markAsRead(id) {
   setTimeout(() => document.getElementById('f-title').focus(), 100);
 }
 
+/* ============ КНИЖНЫЙ ШКАФ ============
+   Список бумажных книг. Галочки не переносят книгу, а копируют её
+   в соответствующий список, оставляя запись на полке. */
+
+function openShelfModal(id) {
+  const item = id ? shelf.find(x => x.id === id) : null;
+  document.getElementById('sh-id').value = item ? item.id : '';
+  document.getElementById('sh-title').value = item ? item.title : '';
+  document.getElementById('sh-author').value = item ? item.author : '';
+  document.getElementById('sh-collection').checked = item ? !!item.isCollection : false;
+  document.getElementById('shelf-modal-title').textContent = item ? 'Редактировать книгу' : 'Книжный шкаф';
+  document.getElementById('sh-submit').textContent = item ? 'Сохранить' : 'Добавить';
+  document.getElementById('shelf-modal').classList.add('active');
+  setTimeout(() => document.getElementById('sh-title').focus(), 100);
+}
+
+function editShelfBook(id) { openShelfModal(id); }
+
+document.getElementById('shelf-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const id = document.getElementById('sh-id').value;
+  const fields = {
+    title: document.getElementById('sh-title').value.trim(),
+    author: document.getElementById('sh-author').value.trim(),
+    isCollection: document.getElementById('sh-collection').checked
+  };
+  const existing = id ? shelf.find(x => x.id === id) : null;
+  if (existing) {
+    Object.assign(existing, fields);
+  } else {
+    shelf.push({ id: uid(), wantToRead: false, read: false, dropped: false,
+                 wishId: null, bookId: null, trashId: null, ...fields });
+  }
+  saveShelf();
+  document.getElementById('shelf-modal').classList.remove('active');
+  renderShelf();
+  toast(existing ? 'Изменения сохранены' : 'Добавлено в книжный шкаф');
+});
+
+/* Читаю ли я эту книгу прямо сейчас — смотрим по её копии в «хочу прочитать» */
+function shelfIsReading(item) {
+  if (!item.wantToRead || !item.wishId) return false;
+  const w = wishlist.find(x => x.id === item.wishId);
+  return !!(w && w.started);
+}
+
+/* Порядок: читаю → хочу прочитать → остальные → прочитанные */
+function shelfRank(item) {
+  if (shelfIsReading(item)) return 0;
+  if (item.wantToRead) return 1;
+  if (item.read) return 3;
+  return 2;
+}
+
+function shelfSorted() {
+  return shelf.slice().sort((a, b) =>
+    shelfRank(a) - shelfRank(b) ||
+    a.author.localeCompare(b.author, 'ru') ||
+    a.title.localeCompare(b.title, 'ru'));
+}
+
+function renderShelf() {
+  const container = document.getElementById('shelf-container');
+  document.getElementById('shelf-count').textContent = shelf.length;
+
+  if (!shelf.length) {
+    container.innerHTML = `<div class="empty-state"><h3>Шкаф пока пуст</h3><p>Нажмите на «+», чтобы добавить книгу, которая стоит у вас на полке</p></div>`;
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Название</th>
+            <th>Автор</th>
+            <th class="check-col">Хочу прочитать</th>
+            <th class="check-col">Прочитано</th>
+            <th class="check-col">Бросила</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${shelfSorted().map(x => {
+            const cls = [];
+            if (shelfIsReading(x)) cls.push('now-reading');
+            if (x.read) cls.push('done');
+            return `
+            <tr${cls.length ? ` class="${cls.join(' ')}"` : ''}>
+              <td class="title" ondblclick="editShelfBook('${x.id}')">${escapeHtml(x.title)}</td>
+              <td class="author">${escapeHtml(x.author)}</td>
+              <td class="check"><input type="checkbox" ${x.wantToRead ? 'checked' : ''} onchange="toggleShelfFlag('${x.id}','wantToRead',this.checked)"></td>
+              <td class="check"><input type="checkbox" ${x.read ? 'checked' : ''} onchange="toggleShelfFlag('${x.id}','read',this.checked)"></td>
+              <td class="check"><input type="checkbox" ${x.dropped ? 'checked' : ''} onchange="toggleShelfFlag('${x.id}','dropped',this.checked)"></td>
+              <td class="actions">
+                <button onclick="editShelfBook('${x.id}')">Изм.</button>
+                <button class="del" onclick="deleteShelfBook('${x.id}')">×</button>
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function toggleShelfFlag(id, field, checked) {
+  const item = shelf.find(x => x.id === id);
+  if (!item) return;
+
+  if (field === 'wantToRead') {
+    if (checked) {
+      const copy = { id: uid(), title: item.title, author: item.author,
+                     isCollection: !!item.isCollection, priority: 8,
+                     comingSoon: false, started: false };
+      wishlist.push(copy);
+      item.wishId = copy.id;
+      saveWishlist();
+      toast('Скопировано в «Хочу прочитать»');
+    } else {
+      // убираем только ту запись, которую сами и создали
+      if (item.wishId) wishlist = wishlist.filter(w => w.id !== item.wishId);
+      item.wishId = null;
+      saveWishlist();
+    }
+    item.wantToRead = checked;
+    saveShelf();
+    renderShelf();
+    return;
+  }
+
+  if (field === 'dropped') {
+    if (checked) {
+      const copy = { id: uid(), title: item.title, author: item.author,
+                     isCollection: !!item.isCollection, priority: 8,
+                     comingSoon: false, started: false };
+      trash.push(copy);
+      item.trashId = copy.id;
+      saveTrash();
+      toast('Скопировано в дальний угол полки');
+    } else {
+      if (item.trashId) trash = trash.filter(t => t.id !== item.trashId);
+      item.trashId = null;
+      saveTrash();
+    }
+    item.dropped = checked;
+    saveShelf();
+    renderShelf();
+    return;
+  }
+
+  if (field === 'read') {
+    if (checked) {
+      // у прочитанной книги нужны оценка и месяц, поэтому открываем карточку:
+      // проставлять их по умолчанию нельзя — это исказит статистику
+      markShelfAsRead(id);
+      renderShelf();   // галочка встанет только после сохранения карточки
+    } else {
+      if (item.bookId) { books = books.filter(b => b.id !== item.bookId); saveBooks(); }
+      item.bookId = null;
+      item.read = false;
+      saveShelf();
+      renderShelf();
+    }
+  }
+}
+
+function markShelfAsRead(id) {
+  const item = shelf.find(x => x.id === id);
+  if (!item) return;
+  document.getElementById('f-title').value = item.title;
+  document.getElementById('f-author').value = item.author;
+  document.getElementById('f-collection').checked = !!item.isCollection;
+  document.getElementById('f-rating').value = 8;
+  document.getElementById('f-rating-num').textContent = '8,0';
+  document.getElementById('f-date').value = today.toISOString().slice(0, 7);
+  document.getElementById('f-date').disabled = false;
+  document.getElementById('f-nodate').checked = false;
+  document.getElementById('f-wishlist-origin').value = '';
+  document.getElementById('f-shelf-origin').value = id;
+  document.getElementById('add-modal').classList.add('active');
+  setTimeout(() => document.getElementById('f-title').focus(), 100);
+}
+
+function deleteShelfBook(id) {
+  const item = shelf.find(x => x.id === id);
+  if (!item) return;
+  if (!confirm(`Убрать «${item.title}» из книжного шкафа?\n\nКопии в других списках останутся на месте.`)) {
+    renderShelf();
+    return;
+  }
+  shelf = shelf.filter(x => x.id !== id);
+  saveShelf();
+  renderShelf();
+  toast('Убрано из книжного шкафа');
+}
+
 /* ============ СТАТИСТИКА ============ */
 let currentMonthTab = null;
 const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
@@ -2196,12 +2513,53 @@ function renderStats() {
   };
 
   // Распределение — шаг 0,5
+  renderDistYearSelect();
+  renderRatingDist();
+
+  document.getElementById('rating-y-labels').innerHTML = `
+    <span style="top:0%">10</span>
+    <span style="top:22.2%">8</span>
+    <span style="top:44.4%">6</span>
+    <span style="top:66.7%">4</span>
+    <span style="top:88.9%">2</span>
+  `;
+}
+
+/* ============ РАСПРЕДЕЛЕНИЕ ОЦЕНОК ============ */
+const DIST_ALL = 'all';
+let distYear = DIST_ALL;
+
+function distBooks() {
+  return distYear === DIST_ALL
+    ? books.slice()
+    : books.filter(b => b.date && b.date.startsWith(distYear));
+}
+
+/* Сколько книг на каждый балл от 1 до 10 с шагом 0,5 */
+function distBuckets() {
   const buckets = {};
   for (let v = 1; v <= 10; v += 0.5) buckets[v.toFixed(1)] = 0;
-  books.forEach(b => {
+  distBooks().forEach(b => {
     const key = (Math.round(b.rating * 2) / 2).toFixed(1);
     if (buckets[key] != null) buckets[key]++;
   });
+  return buckets;
+}
+
+function renderDistYearSelect() {
+  const sel = document.getElementById('dist-year');
+  if (!sel) return;
+  const years = [...new Set(books.filter(b => b.date).map(b => b.date.slice(0, 4)))]
+    .sort((a, b) => b.localeCompare(a));
+  if (distYear !== DIST_ALL && !years.includes(distYear)) distYear = DIST_ALL;
+  sel.innerHTML = `<option value="${DIST_ALL}">за всё время</option>` +
+    years.map(y => `<option value="${y}">за ${y}</option>`).join('');
+  sel.value = distYear;
+  sel.onchange = () => { distYear = sel.value; renderRatingDist(); };
+}
+
+function renderRatingDist() {
+  const buckets = distBuckets();
   const maxB = Math.max(...Object.values(buckets), 1);
   const rows = [];
   for (let v = 10; v >= 1; v -= 0.5) {
@@ -2220,14 +2578,6 @@ function renderStats() {
     `);
   }
   document.getElementById('rating-dist').innerHTML = rows.join('');
-
-  document.getElementById('rating-y-labels').innerHTML = `
-    <span style="top:0%">10</span>
-    <span style="top:22.2%">8</span>
-    <span style="top:44.4%">6</span>
-    <span style="top:66.7%">4</span>
-    <span style="top:88.9%">2</span>
-  `;
 }
 
 function renderMonthlyChart() {
@@ -2418,7 +2768,7 @@ const BACKUP_DATE_KEY = 'reading-journal-last-backup';
 const BACKUP_SNOOZE_KEY = 'reading-journal-backup-snooze';
 
 function exportBackup() {
-  const data = JSON.stringify({ books, wishlist, trash }, null, 2);
+  const data = JSON.stringify({ books, wishlist, trash, shelf }, null, 2);
   const blob = new Blob([data], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -2446,7 +2796,7 @@ function checkBackupReminder() {
   const today = now.toISOString().slice(0, 10);
   const thisMonth = today.slice(0, 7);
 
-  const nothingToSave = books.length === 0 && wishlist.length === 0 && trash.length === 0;
+  const nothingToSave = books.length === 0 && wishlist.length === 0 && trash.length === 0 && shelf.length === 0;
   const snoozed = localStorage.getItem(BACKUP_SNOOZE_KEY) === today;
   const last = localStorage.getItem(BACKUP_DATE_KEY);
   const savedThisMonth = last && last.slice(0, 7) === thisMonth;
@@ -2479,13 +2829,14 @@ document.getElementById('import-file').addEventListener('change', e => {
   reader.onload = ev => {
     try {
       const data = JSON.parse(ev.target.result);
-      let newBooks, newWishlist, newTrash;
+      let newBooks, newWishlist, newTrash, newShelf;
       if (Array.isArray(data)) {
-        newBooks = data; newWishlist = []; newTrash = [];
+        newBooks = data; newWishlist = []; newTrash = []; newShelf = [];
       } else {
         newBooks = Array.isArray(data.books) ? data.books : [];
         newWishlist = Array.isArray(data.wishlist) ? data.wishlist : [];
         newTrash = Array.isArray(data.trash) ? data.trash : [];
+        newShelf = Array.isArray(data.shelf) ? data.shelf : [];
       }
       if (!confirm(`Загрузить резервную копию (${newBooks.length} прочитанных, ${newWishlist.length} в списке «хочу прочитать»)? Текущие данные будут заменены.`)) return;
       books = newBooks.map(b => ({
@@ -2494,9 +2845,11 @@ document.getElementById('import-file').addEventListener('change', e => {
       }));
       wishlist = newWishlist;
       trash = newTrash;
+      shelf = newShelf;
       saveBooks();
       saveWishlist();
       saveTrash();
+      saveShelf();
       renderBooks();
       document.getElementById('settings-modal').classList.remove('active');
       toast('Данные загружены');
@@ -3015,30 +3368,30 @@ function drawStoryList(ctx, S, L, listTop, withRating) {
 }
 
 /* ============ СТОРИС: ЛЮБИМЫЕ КНИГИ ============ */
-async function renderFavoritesStoryPages() {
-  const favs = favoritesSorted();
+async function renderFavoritesStoryPages(rating) {
+  const favs = favoritesSorted(rating);
   if (!favs.length) return [];
 
   const S = await storyReady();
   const innerW = STORY_W - STORY_PAD * 2;
   const listTop = 340, listBottom = S.F.h - 40;
   const probe = document.createElement('canvas').getContext('2d');
-  // оценка у всех 10, колонка с баллом не нужна — отдаём списку всю ширину
+  // балл у всех одинаковый и вынесен в заголовок — колонка с оценкой не нужна
   const pages = layoutStoryPages(probe, favs, S.fam, innerW, listBottom - listTop, true);
   const subtitle = `${favs.length} ${plural(favs.length, 'книга', 'книги', 'книг')}`;
 
   return pages.map(L => {
     const { canvas, ctx } = storyCanvas(S);
-    storyHeader(ctx, S, 'Любимые книги', subtitle);
+    storyHeader(ctx, S, tierTitle(rating), subtitle);
     drawStoryList(ctx, S, L, listTop, false);
     return canvas;
   });
 }
 
-async function downloadFavoritesStory() {
-  const pages = await renderFavoritesStoryPages();
-  if (!pages.length) { toast('Пока нет любимых книг'); return; }
-  downloadCanvases(pages, 'любимые-книги');
+async function downloadFavoritesStory(rating) {
+  const pages = await renderFavoritesStoryPages(rating);
+  if (!pages.length) { toast('Пока нет книг с такой оценкой'); return; }
+  downloadCanvases(pages, `любимые-${tierLabel(rating).replace(',', '-')}`);
 }
 
 /* ============ СТОРИС: ГРАФИКИ ============
@@ -3160,6 +3513,67 @@ async function renderRatingChartStory() {
     }
   });
   return canvas;
+}
+
+/* Распределение оценок картинкой: строки — баллы сверху вниз, полосы вправо */
+async function renderRatingDistStory() {
+  const buckets = distBuckets();
+  const total = Object.values(buckets).reduce((a, c) => a + c, 0);
+  if (!total) return null;
+
+  const S = await storyReady();
+  const { canvas, ctx } = storyCanvas(S);
+  const period = distYear === DIST_ALL ? 'за всё время' : `за ${distYear}`;
+  storyHeader(ctx, S, 'Оценки', `${total} ${plural(total, 'книга', 'книги', 'книг')} ${period}`);
+
+  // Показываем всю шкалу от 10 до 1 без пропусков: если выкидывать
+  // баллы без книг, расстояния между строками перестают отражать шкалу.
+  const values = [];
+  for (let v = 10; v >= 1; v -= 0.5) values.push({ v, c: buckets[v.toFixed(1)] });
+
+  const maxB = Math.max(...values.map(r => r.c), 1);
+  const top = 360, bottom = S.F.h - 80;
+  const rowH = (bottom - top) / values.length;
+  const barH = Math.min(46, rowH * 0.62);
+  const labelW = Math.round(110 * S.us);
+  const trackX = STORY_PAD + labelW;
+  const trackW = STORY_W - STORY_PAD - trackX - Math.round(90 * S.us);
+  const lblSize = Math.round(Math.min(30 * S.us, rowH * 0.52));
+
+  ctx.textBaseline = 'middle';
+  values.forEach(({ v, c }, i) => {
+    const cy = top + i * rowH + rowH / 2;
+    const colorText = exportRatingColor(v, S);
+
+    ctx.textAlign = 'left';
+    ctx.font = `${lblSize}px ${S.fam}`;
+    inkText(ctx, S, formatRating(v), STORY_PAD, cy, lblSize, colorText);
+
+    ctx.fillStyle = S.sep;
+    ctx.fillRect(trackX, cy - barH / 2, trackW, barH);
+    if (c > 0) {
+      const w = Math.max(barH * 0.5, (c / maxB) * trackW);
+      ctx.fillStyle = exportRatingFill(v, S);
+      ctx.fillRect(trackX, cy - barH / 2, w, barH);
+      ctx.strokeStyle = colorText;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(trackX + 0.75, cy - barH / 2 + 0.75, w - 1.5, barH - 1.5);
+    }
+
+    ctx.textAlign = 'right';
+    ctx.font = `${lblSize}px ${S.fam}`;
+    inkText(ctx, S, String(c), STORY_W - STORY_PAD, cy, lblSize, c > 0 ? colorText : S.muted);
+    ctx.textAlign = 'left';
+  });
+  ctx.textBaseline = 'alphabetic';
+  return canvas;
+}
+
+async function downloadRatingDistStory() {
+  const canvas = await renderRatingDistStory();
+  if (!canvas) { toast('За этот период нет книг'); return; }
+  const suffix = distYear === DIST_ALL ? 'всё-время' : distYear;
+  downloadCanvases([canvas], `распределение-оценок-${suffix}`);
 }
 
 async function downloadChartStory(which) {
