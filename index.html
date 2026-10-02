@@ -1185,6 +1185,10 @@
     <div class="stats-summary">
       <div class="stat-card"><span class="value" id="favorites-count">0</span><div class="label">Любимых книг</div></div>
     </div>
+    <div class="toolbar">
+      <select id="fav-year"></select>
+      <span class="counter" id="fav-period-note"></span>
+    </div>
     <div id="favorites-container"></div>
   </section>
 
@@ -1482,9 +1486,19 @@
       <input type="file" id="import-csv-file" accept=".csv" style="display:none">
     </div>
 
+    <h3 class="section-title">Книжный шкаф — импорт из CSV</h3>
+    <p style="color: var(--muted); font-size: 13px; margin-bottom: 12px;">
+      Столбцы: название, автор. Книги добавятся к тем, что уже стоят на полке.
+    </p>
+    <div class="modal-actions">
+      <button class="secondary" id="btn-import-shelf">Загрузить CSV</button>
+      <input type="file" id="import-shelf-file" accept=".csv" style="display:none">
+    </div>
+
     <h3 class="section-title">Резервное копирование</h3>
     <p style="color: var(--muted); font-size: 13px; margin-bottom: 12px;">
-      Данные хранятся в браузере. Рекомендуется время от времени сохранять копию в файл (прочитано и хочу прочитать).
+      Данные хранятся в браузере. Рекомендуется время от времени сохранять копию в файл.
+      В копию попадает всё: прочитано, хочу прочитать, дальний угол полки и книжный шкаф.
     </p>
     <div class="modal-actions">
       <button class="secondary" id="btn-export">Скачать копию</button>
@@ -2039,9 +2053,15 @@ function renderAuthors() {
 /* Любимые книги делятся на три ступени по баллу */
 const FAVORITE_TIERS = [10, 9.5, 9];
 
-/* Книги с заданным баллом: сначала авторы, которых в списке больше */
+const FAV_ALL = 'all';
+let favYear = FAV_ALL;
+
+/* Книги выбранного периода с заданным баллом.
+   Книги без даты попадают только в «за всё время». */
 function favoritesSorted(rating) {
-  const favs = books.filter(b => b.rating === rating);
+  const favs = books.filter(b =>
+    b.rating === rating &&
+    (favYear === FAV_ALL || (b.date && b.date.startsWith(favYear))));
   const authorCounts = {};
   favs.forEach(b => {
     const key = b.author.trim();
@@ -2053,18 +2073,45 @@ function favoritesSorted(rating) {
   });
 }
 
-/* «10/10», «9,5/10», «9/10» — без лишнего нуля у целых */
+function favPeriodLabel() {
+  return favYear === FAV_ALL ? 'за всё время' : `за ${favYear}`;
+}
+
+function renderFavYearSelect() {
+  const sel = document.getElementById('fav-year');
+  if (!sel) return;
+  const years = [...new Set(books.filter(b => b.date && b.rating >= Math.min(...FAVORITE_TIERS))
+    .map(b => b.date.slice(0, 4)))].sort((a, b) => b.localeCompare(a));
+  if (favYear !== FAV_ALL && !years.includes(favYear)) favYear = FAV_ALL;
+  sel.innerHTML = `<option value="${FAV_ALL}">за всё время</option>` +
+    years.map(y => `<option value="${y}">за ${y}</option>`).join('');
+  sel.value = favYear;
+  sel.onchange = () => { favYear = sel.value; renderFavorites(); };
+
+  // сколько книг осталось за кадром из-за выбранного года
+  const note = document.getElementById('fav-period-note');
+  if (!note) return;
+  if (favYear === FAV_ALL) { note.textContent = ''; return; }
+  const noDate = books.filter(b => !b.date && FAVORITE_TIERS.includes(b.rating)).length;
+  note.textContent = noDate
+    ? `${noDate} ${plural(noDate, 'книга', 'книги', 'книг')} без даты — только в «за всё время»`
+    : '';
+}
+
 function tierLabel(rating) { return formatRating(rating).replace(/,0$/, ''); }
 function tierTitle(rating) { return `${tierLabel(rating)}/10`; }
 
 function renderFavorites() {
   const container = document.getElementById('favorites-container');
+  renderFavYearSelect();
   const groups = FAVORITE_TIERS.map(r => ({ rating: r, list: favoritesSorted(r) }));
   const total = groups.reduce((n, g) => n + g.list.length, 0);
   document.getElementById('favorites-count').textContent = total;
 
   if (total === 0) {
-    container.innerHTML = `<div class="empty-state"><h3>Пока нет любимых книг</h3><p>Сюда попадают книги с оценкой 9 и выше</p></div>`;
+    container.innerHTML = favYear === FAV_ALL
+      ? `<div class="empty-state"><h3>Пока нет любимых книг</h3><p>Сюда попадают книги с оценкой 9 и выше</p></div>`
+      : `<div class="empty-state"><h3>За ${favYear} любимых книг нет</h3><p>Выберите другой год или «за всё время»</p></div>`;
     return;
   }
 
@@ -2946,6 +2993,60 @@ document.getElementById('import-csv-file').addEventListener('change', e => {
   e.target.value = '';
 });
 
+/* Импорт книжного шкафа из CSV: нужны только название и автор */
+document.getElementById('btn-import-shelf').addEventListener('click', () => {
+  document.getElementById('import-shelf-file').click();
+});
+document.getElementById('import-shelf-file').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const text = ev.target.result;
+      const rows = parseCSV(text, detectDelimiter(text));
+      if (!rows.length) throw new Error('empty');
+
+      const header = rows[0].map(h => h.trim().toLowerCase());
+      let idxTitle = header.findIndex(h => h === 'название' || h === 'title');
+      let idxAuthor = header.findIndex(h => h === 'автор' || h === 'author');
+      // файл может быть и без строки заголовков — тогда берём первые два столбца
+      let start = 1;
+      if (idxTitle === -1 && idxAuthor === -1) {
+        idxTitle = 0; idxAuthor = 1; start = 0;
+      } else if (idxTitle === -1 || idxAuthor === -1) {
+        throw new Error('bad columns');
+      }
+
+      // чтобы не наплодить дубликатов при повторной загрузке того же файла
+      const seen = new Set(shelf.map(x => (x.title + '|' + x.author).toLowerCase()));
+      let added = 0, skipped = 0;
+      for (let i = start; i < rows.length; i++) {
+        const r = rows[i];
+        const title = (r[idxTitle] || '').trim();
+        const author = (r[idxAuthor] || '').trim();
+        if (!title) continue;
+        const key = (title + '|' + author).toLowerCase();
+        if (seen.has(key)) { skipped++; continue; }
+        seen.add(key);
+        shelf.push({ id: uid(), title, author, isCollection: false,
+                     wantToRead: false, read: false, dropped: false,
+                     wishId: null, bookId: null, trashId: null });
+        added++;
+      }
+      saveShelf();
+      renderShelf();
+      document.getElementById('settings-modal').classList.remove('active');
+      toast(skipped ? `Добавлено: ${added}, пропущено повторов: ${skipped}`
+                    : `Добавлено книг: ${added}`);
+    } catch {
+      toast('Не удалось прочитать CSV-файл. Нужны столбцы «название» и «автор».');
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+  e.target.value = '';
+});
+
 /* ============ КАРТИНКА ДЛЯ СТОРИС ============ */
 /* Рисуем на canvas 1080x1920 — вертикальный формат сторис.
    Без библиотек: шрифты уже встроены в страницу, canvas их видит. */
@@ -3378,7 +3479,7 @@ async function renderFavoritesStoryPages(rating) {
   const probe = document.createElement('canvas').getContext('2d');
   // балл у всех одинаковый и вынесен в заголовок — колонка с оценкой не нужна
   const pages = layoutStoryPages(probe, favs, S.fam, innerW, listBottom - listTop, true);
-  const subtitle = `${favs.length} ${plural(favs.length, 'книга', 'книги', 'книг')}`;
+  const subtitle = `${favs.length} ${plural(favs.length, 'книга', 'книги', 'книг')}   ·   ${favPeriodLabel()}`;
 
   return pages.map(L => {
     const { canvas, ctx } = storyCanvas(S);
@@ -3391,7 +3492,8 @@ async function renderFavoritesStoryPages(rating) {
 async function downloadFavoritesStory(rating) {
   const pages = await renderFavoritesStoryPages(rating);
   if (!pages.length) { toast('Пока нет книг с такой оценкой'); return; }
-  downloadCanvases(pages, `любимые-${tierLabel(rating).replace(',', '-')}`);
+  const period = favYear === FAV_ALL ? 'всё-время' : favYear;
+  downloadCanvases(pages, `любимые-${tierLabel(rating).replace(',', '-')}-${period}`);
 }
 
 /* ============ СТОРИС: ГРАФИКИ ============
