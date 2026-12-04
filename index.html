@@ -1112,8 +1112,6 @@
     <button data-tab="favorites">Любимые книги</button>
     <button data-tab="authors">Авторы</button>
     <button data-tab="stats">Статистика</button>
-    <button data-tab="wishlist">Хочу прочитать</button>
-    <button data-tab="shelf">Книжный шкаф</button>
   </nav>
 
   <!-- ПРОЧИТАНО -->
@@ -1138,6 +1136,7 @@
         <option value="title">По названию</option>
         <option value="author">По автору</option>
       </select>
+      <button class="secondary" id="btn-export-books-csv" title="Экспортирует все записи, независимо от поиска и фильтров">Скачать CSV</button>
       <span class="counter" id="books-counter"></span>
     </div>
     <div id="books-container"></div>
@@ -1180,22 +1179,6 @@
     </div>
 
     <div class="chart-section">
-      <div class="chart-header">
-        <h3>Оценки по месяцам</h3>
-        <div class="chart-legend">
-          <span class="item"><span class="swatch-scale"></span>ниже — выше балл</span>
-          <span class="item"><span class="swatch-avg"></span>средняя</span>
-          <button class="secondary" onclick="askExportFormat(downloadChartStory)">Скачать</button>
-        </div>
-      </div>
-      <div class="range-chart-wrap">
-        <div class="y-labels" id="rating-y-labels"></div>
-        <div class="range-cols" id="rating-chart"></div>
-      </div>
-      <div class="month-row"><div></div><div class="months" id="rating-months"></div></div>
-    </div>
-
-    <div class="chart-section">
       <h3 style="margin-bottom: 20px">По месяцам</h3>
       <div class="month-tabs" id="month-tabs"></div>
       <div id="month-detail"></div>
@@ -1213,20 +1196,6 @@
     </div>
   </section>
 
-  <!-- ХОЧУ ПРОЧИТАТЬ -->
-  <section id="tab-wishlist" class="tab-content">
-    <div id="wishlist-container"></div>
-    <h3 class="shelf-corner-title">Самый дальний угол полки</h3>
-    <div id="trash-container"></div>
-  </section>
-
-  <!-- КНИЖНЫЙ ШКАФ -->
-  <section id="tab-shelf" class="tab-content">
-    <div class="stats-summary">
-      <div class="stat-card"><span class="value" id="shelf-count">0</span><div class="label">Книг на полке</div></div>
-    </div>
-    <div id="shelf-container"></div>
-  </section>
 </div>
 
 <!-- Плавающие кнопки -->
@@ -1434,19 +1403,10 @@
       <input type="file" id="import-csv-file" accept=".csv" style="display:none">
     </div>
 
-    <h3 class="section-title">Книжный шкаф — импорт из CSV</h3>
-    <p style="color: var(--muted); font-size: 13px; margin-bottom: 12px;">
-      Столбцы: название, автор. Книги добавятся к тем, что уже стоят на полке.
-    </p>
-    <div class="modal-actions">
-      <button class="secondary" id="btn-import-shelf">Загрузить CSV</button>
-      <input type="file" id="import-shelf-file" accept=".csv" style="display:none">
-    </div>
-
     <h3 class="section-title">Резервное копирование</h3>
     <p style="color: var(--muted); font-size: 13px; margin-bottom: 12px;">
       Данные хранятся в браузере. Рекомендуется время от времени сохранять копию в файл.
-      В копию попадает всё: прочитано, хочу прочитать, дальний угол полки и книжный шкаф.
+      В копию попадают все сохранённые данные дневника.
     </p>
     <div class="modal-actions">
       <button class="secondary" id="btn-export">Скачать копию</button>
@@ -2493,14 +2453,12 @@ function renderStats() {
 
   if (!currentMonthTab) currentMonthTab = curYM;
 
-  renderRangeChart();
   renderMonthTabs();
   renderMonthDetail();
 
   yearSel.onchange = () => {
     const prevMonth = currentMonthTab ? currentMonthTab.slice(5) : curMonth;
     currentMonthTab = `${yearSel.value}-${prevMonth}`;
-    renderRangeChart();
     renderMonthTabs();
     renderMonthDetail();
   };
@@ -2509,13 +2467,6 @@ function renderStats() {
   renderDistYearSelect();
   renderRatingDist();
 
-  document.getElementById('rating-y-labels').innerHTML = `
-    <span style="top:0%">10</span>
-    <span style="top:22.2%">8</span>
-    <span style="top:44.4%">6</span>
-    <span style="top:66.7%">4</span>
-    <span style="top:88.9%">2</span>
-  `;
 }
 
 /* ============ РАСПРЕДЕЛЕНИЕ ОЦЕНОК ============ */
@@ -2812,6 +2763,38 @@ document.getElementById('import-file').addEventListener('change', e => {
   e.target.value = '';
 });
 
+
+/* ============ CSV ЭКСПОРТ (Прочитано) ============ */
+function exportBooksCsv() {
+  if (!books.length) {
+    toast('Нет книг для экспорта');
+    return;
+  }
+
+  const escapeCsvField = value => {
+    const field = String(value == null ? '' : value);
+    return /[;"\r\n]/.test(field) ? '"' + field.replace(/"/g, '""') + '"' : field;
+  };
+  const rows = [
+    ['Название', 'Автор', 'Оценка', 'Дата'],
+    ...books.map(book => [book.title, book.author, book.rating, book.date || ''])
+  ];
+  // BOM помогает Excel корректно распознавать UTF-8; точка с запятой удобна для русской локали.
+  const csv = '\uFEFF' + rows.map(row => row.map(escapeCsvField).join(';')).join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'прочитано-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('Экспортировано книг: ' + books.length);
+}
+
+document.getElementById('btn-export-books-csv').addEventListener('click', exportBooksCsv);
+
 /* ============ CSV ИМПОРТ (Прочитано) ============ */
 function detectDelimiter(text) {
   const firstLine = text.split(/\r?\n/)[0] || '';
@@ -2891,60 +2874,6 @@ document.getElementById('import-csv-file').addEventListener('change', e => {
       toast(`Импортировано книг: ${added}`);
     } catch {
       toast('Не удалось прочитать CSV-файл. Проверьте столбцы.');
-    }
-  };
-  reader.readAsText(file, 'UTF-8');
-  e.target.value = '';
-});
-
-/* Импорт книжного шкафа из CSV: нужны только название и автор */
-document.getElementById('btn-import-shelf').addEventListener('click', () => {
-  document.getElementById('import-shelf-file').click();
-});
-document.getElementById('import-shelf-file').addEventListener('change', e => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = ev => {
-    try {
-      const text = ev.target.result;
-      const rows = parseCSV(text, detectDelimiter(text));
-      if (!rows.length) throw new Error('empty');
-
-      const header = rows[0].map(h => h.trim().toLowerCase());
-      let idxTitle = header.findIndex(h => h === 'название' || h === 'title');
-      let idxAuthor = header.findIndex(h => h === 'автор' || h === 'author');
-      // файл может быть и без строки заголовков — тогда берём первые два столбца
-      let start = 1;
-      if (idxTitle === -1 && idxAuthor === -1) {
-        idxTitle = 0; idxAuthor = 1; start = 0;
-      } else if (idxTitle === -1 || idxAuthor === -1) {
-        throw new Error('bad columns');
-      }
-
-      // чтобы не наплодить дубликатов при повторной загрузке того же файла
-      const seen = new Set(shelf.map(x => (x.title + '|' + x.author).toLowerCase()));
-      let added = 0, skipped = 0;
-      for (let i = start; i < rows.length; i++) {
-        const r = rows[i];
-        const title = (r[idxTitle] || '').trim();
-        const author = (r[idxAuthor] || '').trim();
-        if (!title) continue;
-        const key = (title + '|' + author).toLowerCase();
-        if (seen.has(key)) { skipped++; continue; }
-        seen.add(key);
-        shelf.push({ id: uid(), title, author, isCollection: false,
-                     wantToRead: false, read: false, dropped: false,
-                     wishId: null, bookId: null, trashId: null });
-        added++;
-      }
-      saveShelf();
-      renderShelf();
-      document.getElementById('settings-modal').classList.remove('active');
-      toast(skipped ? `Добавлено: ${added}, пропущено повторов: ${skipped}`
-                    : `Добавлено книг: ${added}`);
-    } catch {
-      toast('Не удалось прочитать CSV-файл. Нужны столбцы «название» и «автор».');
     }
   };
   reader.readAsText(file, 'UTF-8');
