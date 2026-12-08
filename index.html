@@ -893,6 +893,15 @@
     font-family: var(--font-num);
   }
   .month-tabs button.active .mt-count { color: var(--primary); }
+
+  /* В пятой теме активные и пустые вкладки тоже остаются строго серыми. */
+  body.theme-graphite .month-tabs button.active {
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: 0 0 16px rgba(255, 255, 255, 0.06);
+  }
+  body.theme-graphite .month-tabs button.empty {
+    color: rgba(210, 214, 212, 0.38);
+  }
   @media (max-width: 650px) {
     .month-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   }
