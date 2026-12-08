@@ -834,6 +834,23 @@
     .month-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   }
 
+  /* Оценки в одну строку: на узких экранах список прокручивается по горизонтали. */
+  .rating-book-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    padding-bottom: 14px;
+  }
+  .rating-book-tabs button { flex: 0 0 48px; }
+  .rating-book-tabs button .mt-name {
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .rating-book-tabs button.empty { opacity: 0.62; }
+
   .shelf-corner-title {
     margin: 32px 0 16px;
     font-size: calc(17px * var(--font-scale));
@@ -866,10 +883,13 @@
 
   /* Таблица в детали месяца — фиксированные пропорции колонок,
      чтобы макет не менялся при разных книгах */
-  #month-detail table { table-layout: fixed; }
-  #month-detail th:nth-child(1), #month-detail td:nth-child(1) { width: 44%; }
-  #month-detail th:nth-child(2), #month-detail td:nth-child(2) { width: 44%; }
-  #month-detail th:nth-child(3), #month-detail td:nth-child(3) { width: 12%; }
+  #month-detail table, #rating-book-detail table { table-layout: fixed; }
+  #month-detail th:nth-child(1), #month-detail td:nth-child(1),
+  #rating-book-detail th:nth-child(1), #rating-book-detail td:nth-child(1) { width: 44%; }
+  #month-detail th:nth-child(2), #month-detail td:nth-child(2),
+  #rating-book-detail th:nth-child(2), #rating-book-detail td:nth-child(2) { width: 44%; }
+  #month-detail th:nth-child(3), #month-detail td:nth-child(3),
+  #rating-book-detail th:nth-child(3), #rating-book-detail td:nth-child(3) { width: 12%; }
 
   /* Прочитано — название:автор = 1:2 */
   #tab-books table { table-layout: fixed; }
@@ -1193,6 +1213,18 @@
         </div>
       </div>
       <div class="rating-dist" id="rating-dist"></div>
+    </div>
+
+    <div class="chart-section">
+      <div class="chart-header">
+        <h3>Книги по оценкам</h3>
+        <div class="chart-legend">
+          <select id="rating-books-year" aria-label="Период списка книг по оценкам"></select>
+          <button class="secondary" onclick="askExportFormat(downloadAllRatingBooksStory)" title="Скачать все книги, сгруппированные по оценкам">Скачать всё</button>
+        </div>
+      </div>
+      <div class="month-tabs rating-book-tabs" id="rating-book-tabs"></div>
+      <div id="rating-book-detail"></div>
     </div>
   </section>
 
@@ -2466,6 +2498,7 @@ function renderStats() {
   // Распределение — шаг 0,5
   renderDistYearSelect();
   renderRatingDist();
+  renderRatingBooks();
 
 }
 
@@ -2522,6 +2555,133 @@ function renderRatingDist() {
     `);
   }
   document.getElementById('rating-dist').innerHTML = rows.join('');
+}
+
+
+/* ============ КНИГИ ПО ОЦЕНКАМ ============ */
+const RATING_BOOKS_ALL = 'all';
+const RATING_BOOK_LEVELS = Array.from({ length: 19 }, (_, i) => Number((10 - i * 0.5).toFixed(1)));
+let ratingBooksYear = RATING_BOOKS_ALL;
+let currentRatingBooksTier = 10;
+
+function ratingBooksPeriodLabel() {
+  return ratingBooksYear === RATING_BOOKS_ALL ? 'за всё время' : 'за ' + ratingBooksYear;
+}
+
+function ratingBooksForPeriod() {
+  return ratingBooksYear === RATING_BOOKS_ALL
+    ? books.slice()
+    : books.filter(book => book.date && book.date.startsWith(ratingBooksYear));
+}
+
+function ratingBooksForTier(rating) {
+  return ratingBooksForPeriod()
+    .filter(book => Math.round(Number(book.rating) * 2) / 2 === rating)
+    .sort((a, b) =>
+      a.author.localeCompare(b.author, 'ru') ||
+      a.title.localeCompare(b.title, 'ru'));
+}
+
+function renderRatingBooksYearSelect() {
+  const select = document.getElementById('rating-books-year');
+  if (!select) return;
+
+  const years = [...new Set(books
+    .filter(book => book.date)
+    .map(book => book.date.slice(0, 4)))]
+    .sort((a, b) => b.localeCompare(a));
+
+  if (ratingBooksYear !== RATING_BOOKS_ALL && !years.includes(ratingBooksYear)) {
+    ratingBooksYear = RATING_BOOKS_ALL;
+  }
+
+  select.innerHTML =
+    '<option value="' + RATING_BOOKS_ALL + '">за всё время</option>' +
+    years.map(year => '<option value="' + year + '">за ' + year + '</option>').join('');
+  select.value = ratingBooksYear;
+  select.onchange = () => {
+    ratingBooksYear = select.value;
+    renderRatingBooks();
+  };
+}
+
+function renderRatingBooks(allowEmptySelection) {
+  renderRatingBooksYearSelect();
+
+  const counts = {};
+  RATING_BOOK_LEVELS.forEach(rating => { counts[rating] = 0; });
+  ratingBooksForPeriod().forEach(book => {
+    const rating = Math.round(Number(book.rating) * 2) / 2;
+    if (counts[rating] != null) counts[rating]++;
+  });
+
+  if (!allowEmptySelection && !counts[currentRatingBooksTier]) {
+    currentRatingBooksTier = RATING_BOOK_LEVELS.find(rating => counts[rating] > 0) || 10;
+  }
+
+  const tabs = document.getElementById('rating-book-tabs');
+  tabs.innerHTML = RATING_BOOK_LEVELS.map(rating => {
+    const count = counts[rating];
+    const classes = [];
+    if (rating === currentRatingBooksTier) classes.push('active');
+    if (!count) classes.push('empty');
+    return '<button type="button" class="' + classes.join(' ') +
+      '" aria-pressed="' + (rating === currentRatingBooksTier) +
+      '" onclick="setRatingBooksTier(' + rating + ')">' +
+      '<span class="mt-name">' + tierLabel(rating) + '</span>' +
+      '<span class="mt-count">' + count + '</span>' +
+      '</button>';
+  }).join('');
+
+  renderRatingBooksDetail();
+}
+
+function setRatingBooksTier(rating) {
+  currentRatingBooksTier = Number(rating);
+  renderRatingBooks(true);
+}
+
+function renderRatingBooksDetail() {
+  const container = document.getElementById('rating-book-detail');
+  const list = ratingBooksForTier(currentRatingBooksTier);
+  const title = tierTitle(currentRatingBooksTier);
+
+  if (!list.length) {
+    container.innerHTML =
+      '<h4 class="md-title">' + title + '</h4>' +
+      '<div class="empty-inline">За выбранный период книг с такой оценкой нет</div>';
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="md-head">
+      <h4 class="md-title">${title}</h4>
+      <div class="chart-legend">
+        <span class="counter">${list.length} ${plural(list.length, 'книга', 'книги', 'книг')}</span>
+        <button class="secondary" onclick="askExportFormat(downloadSelectedRatingBooksStory)">Скачать</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Название</th>
+            <th>Автор</th>
+            <th class="num">Оценка</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.map(book => `
+            <tr>
+              <td class="title">${escapeHtml(book.title)}</td>
+              <td class="author">${escapeHtml(book.author)}</td>
+              <td class="rating">${formatRating(book.rating)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
 }
 
 function renderRangeChart() {
@@ -3020,14 +3180,17 @@ function layoutStoryPages(ctx, list, fam, innerW, availH, noRating) {
 /* Общая основа для всех картинок: размер, шрифт, палитра, фон, заголовок.
    Рисуем всегда в логических координатах шириной 1080, а под печать
    просто увеличиваем масштаб — так одна и та же вёрстка годится для обоих. */
-const STORY_W = 1080, STORY_PAD = 96;
+const STORY_W = 1080, STORY_DEFAULT_PAD = 96;
+function storyPadding() {
+  return EXPORT_FORMATS[exportFormat].pad || STORY_DEFAULT_PAD;
+}
 const EXPORT_FORMATS = {
   story: { name: 'для сторис в стиле темы',        hint: '1080 × 1920',
            h: 1920, scale: 1,      light: false, mono: false, decor: true,  suffix: '' },
   photo: { name: 'для печати в стиле темы (10х15)', hint: '1181 × 1772, 300 dpi',
            h: 1620, scale: 1.0936, light: false, mono: false, decor: true,  suffix: '-фото' },
   bw:    { name: 'для печати на чб принтере (A5)',  hint: '1748 × 2480, 300 dpi',
-           h: 1532, scale: 1.6185, light: true,  mono: true,  decor: false, suffix: '-чб' }
+           h: 1532, scale: 1.6185, pad: 72, light: true, mono: true, decor: false, suffix: '-чб' }
 };
 let STORY_H = EXPORT_FORMATS.story.h;
 let exportFormat = 'story';
@@ -3179,22 +3342,22 @@ function fitFontSize(ctx, text, fam, startSize, maxW) {
 function storyHeader(ctx, S, title, subtitle) {
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
-  const innerW = STORY_W - STORY_PAD * 2;
+  const innerW = STORY_W - storyPadding() * 2;
 
   const hSize = fitFontSize(ctx, title, S.fam, Math.round(74 * S.us), innerW);
   ctx.font = `${hSize}px ${S.fam}`;
-  inkText(ctx, S, title, STORY_PAD, 170, hSize, S.primary);
+  inkText(ctx, S, title, storyPadding(), 170, hSize, S.primary);
 
   if (subtitle) {
     const sSize = fitFontSize(ctx, subtitle, S.fam, Math.round(34 * S.us), innerW);
     ctx.font = `${sSize}px ${S.fam}`;
-    inkText(ctx, S, subtitle, STORY_PAD, 232, sSize, S.dim);
+    inkText(ctx, S, subtitle, storyPadding(), 232, sSize, S.dim);
   }
 
   ctx.strokeStyle = S.border;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(STORY_PAD, 282); ctx.lineTo(STORY_W - STORY_PAD, 282); ctx.stroke();
+  ctx.moveTo(storyPadding(), 282); ctx.lineTo(STORY_W - storyPadding(), 282); ctx.stroke();
 }
 
 /* Спрашиваем формат, потом запускаем нужный экспорт */
@@ -3248,7 +3411,7 @@ async function renderMonthStoryPages() {
   if (!list.length) return [];
 
   const S = await storyReady();
-  const innerW = STORY_W - STORY_PAD * 2;
+  const innerW = STORY_W - storyPadding() * 2;
   const listTop = 340, listBottom = S.F.h - 40;
   const probe = document.createElement('canvas').getContext('2d');
   const pages = layoutStoryPages(probe, list, S.fam, innerW, listBottom - listTop);
@@ -3278,16 +3441,16 @@ function drawStoryList(ctx, S, L, listTop, withRating) {
   L.rows.forEach(({ book, lines, authorLines, h }, i) => {
     ctx.textAlign = 'left';
     ctx.font = `${L.size}px ${S.fam}`;
-    lines.forEach((ln, k) => inkText(ctx, S, ln, STORY_PAD, cy + L.size * (0.86 + k * 1.16), L.size, S.text));
+    lines.forEach((ln, k) => inkText(ctx, S, ln, storyPadding(), cy + L.size * (0.86 + k * 1.16), L.size, S.text));
 
     const afterTitle = cy + lines.length * L.size * 1.16;
     ctx.font = `${L.authorSize}px ${S.fam}`;
-    authorLines.forEach((ln, k) => inkText(ctx, S, ln, STORY_PAD, afterTitle + L.authorSize * (0.86 + k * 1.25), L.authorSize, S.muted));
+    authorLines.forEach((ln, k) => inkText(ctx, S, ln, storyPadding(), afterTitle + L.authorSize * (0.86 + k * 1.25), L.authorSize, S.muted));
 
     if (withRating) {
       ctx.textAlign = 'right';
       ctx.font = `${L.ratingSize}px ${S.fam}`;
-      inkText(ctx, S, formatRating(book.rating), STORY_W - STORY_PAD, cy + L.size * 0.86, L.ratingSize, exportRatingColor(book.rating, S));
+      inkText(ctx, S, formatRating(book.rating), STORY_W - storyPadding(), cy + L.size * 0.86, L.ratingSize, exportRatingColor(book.rating, S));
     }
 
     cy += h + L.gap;
@@ -3296,7 +3459,7 @@ function drawStoryList(ctx, S, L, listTop, withRating) {
       ctx.strokeStyle = S.sep;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(STORY_PAD, lineY); ctx.lineTo(STORY_W - STORY_PAD, lineY); ctx.stroke();
+      ctx.moveTo(storyPadding(), lineY); ctx.lineTo(STORY_W - storyPadding(), lineY); ctx.stroke();
     }
   });
 }
@@ -3307,7 +3470,7 @@ async function renderFavoritesStoryPages(rating) {
   if (!favs.length) return [];
 
   const S = await storyReady();
-  const innerW = STORY_W - STORY_PAD * 2;
+  const innerW = STORY_W - storyPadding() * 2;
   const listTop = 340, listBottom = S.F.h - 40;
   const probe = document.createElement('canvas').getContext('2d');
   // балл у всех одинаковый и вынесен в заголовок — колонка с оценкой не нужна
@@ -3337,8 +3500,8 @@ function storyMonthRows(ctx, S, opts) {
   const rightPad = opts.rightPad === undefined ? 100 : opts.rightPad;
   const rowH = (bottom - top) / 12;
   const barH = Math.min(46, rowH * 0.5);
-  const trackX = STORY_PAD + labelW;
-  const trackW = STORY_W - STORY_PAD - trackX - rightPad;
+  const trackX = storyPadding() + labelW;
+  const trackW = STORY_W - storyPadding() - trackX - rightPad;
 
   for (let i = 0; i < 12; i++) {
     const cy = top + i * rowH + rowH / 2;
@@ -3346,7 +3509,7 @@ function storyMonthRows(ctx, S, opts) {
     ctx.textBaseline = 'middle';
     const mSize = Math.round(30 * S.us);
     ctx.font = `${mSize}px ${S.fam}`;
-    inkText(ctx, S, MONTHS_SHORT[i], STORY_PAD, cy, mSize, S.muted);
+    inkText(ctx, S, MONTHS_SHORT[i], storyPadding(), cy, mSize, S.muted);
     draw(i, cy, barH, trackX, trackW);
   }
   ctx.textBaseline = 'alphabetic';
@@ -3370,8 +3533,8 @@ async function renderRatingChartStory() {
   storyHeader(ctx, S, `${year}`, `средняя оценка за год ${formatRating(yearAvg)}`);
 
   const labelW = 130;
-  const trackX0 = STORY_PAD + labelW;
-  const trackW0 = STORY_W - STORY_PAD - trackX0;
+  const trackX0 = storyPadding() + labelW;
+  const trackW0 = STORY_W - storyPadding() - trackX0;
   const posOf = v => trackX0 + ((v - 1) / 9) * trackW0;
 
   // подписи шкалы оценок сверху
@@ -3426,8 +3589,8 @@ async function renderRatingDistStory() {
   const rowH = (bottom - top) / values.length;
   const barH = Math.min(46, rowH * 0.62);
   const labelW = Math.round(110 * S.us);
-  const trackX = STORY_PAD + labelW;
-  const trackW = STORY_W - STORY_PAD - trackX - Math.round(90 * S.us);
+  const trackX = storyPadding() + labelW;
+  const trackW = STORY_W - storyPadding() - trackX - Math.round(90 * S.us);
   const lblSize = Math.round(Math.min(30 * S.us, rowH * 0.52));
 
   ctx.textBaseline = 'middle';
@@ -3437,7 +3600,7 @@ async function renderRatingDistStory() {
 
     ctx.textAlign = 'left';
     ctx.font = `${lblSize}px ${S.fam}`;
-    inkText(ctx, S, formatRating(v), STORY_PAD, cy, lblSize, colorText);
+    inkText(ctx, S, formatRating(v), storyPadding(), cy, lblSize, colorText);
 
     ctx.fillStyle = S.sep;
     ctx.fillRect(trackX, cy - barH / 2, trackW, barH);
@@ -3452,7 +3615,7 @@ async function renderRatingDistStory() {
 
     ctx.textAlign = 'right';
     ctx.font = `${lblSize}px ${S.fam}`;
-    inkText(ctx, S, String(c), STORY_W - STORY_PAD, cy, lblSize, c > 0 ? colorText : S.muted);
+    inkText(ctx, S, String(c), STORY_W - storyPadding(), cy, lblSize, c > 0 ? colorText : S.muted);
     ctx.textAlign = 'left';
   });
   ctx.textBaseline = 'alphabetic';
@@ -3464,6 +3627,65 @@ async function downloadRatingDistStory() {
   if (!canvas) { toast('За этот период нет книг'); return; }
   const suffix = distYear === DIST_ALL ? 'всё-время' : distYear;
   downloadCanvases([canvas], `распределение-оценок-${suffix}`);
+}
+
+
+/* ============ ЭКСПОРТ СПИСКОВ ПО ОЦЕНКАМ ============ */
+function renderRatingBooksTierPages(rating, list, S) {
+  if (!list.length) return [];
+
+  const pad = storyPadding();
+  const innerW = STORY_W - pad * 2;
+  const listTop = 340, listBottom = S.F.h - 40;
+  const probe = document.createElement('canvas').getContext('2d');
+  const layouts = layoutStoryPages(
+    probe, list, S.fam, innerW, listBottom - listTop
+  );
+  const subtitle = list.length + ' ' +
+    plural(list.length, 'книга', 'книги', 'книг') +
+    ' · ' + ratingBooksPeriodLabel();
+
+  return layouts.map(layout => {
+    const { canvas, ctx } = storyCanvas(S);
+    storyHeader(ctx, S, tierTitle(rating), subtitle);
+    drawStoryList(ctx, S, layout, listTop, true);
+    return canvas;
+  });
+}
+
+async function downloadSelectedRatingBooksStory() {
+  const list = ratingBooksForTier(currentRatingBooksTier);
+  if (!list.length) {
+    toast('За выбранный период книг с такой оценкой нет');
+    return;
+  }
+
+  const S = await storyReady();
+  const pages = renderRatingBooksTierPages(currentRatingBooksTier, list, S);
+  const period = ratingBooksYear === RATING_BOOKS_ALL ? 'всё-время' : ratingBooksYear;
+  const ratingName = tierLabel(currentRatingBooksTier).replace(',', '-');
+  downloadCanvases(pages, 'книги-' + ratingName + '-' + period);
+}
+
+async function downloadAllRatingBooksStory() {
+  const groups = RATING_BOOK_LEVELS
+    .map(rating => ({ rating, list: ratingBooksForTier(rating) }))
+    .filter(group => group.list.length);
+
+  if (!groups.length) {
+    toast('Нет книг для экспорта');
+    return;
+  }
+
+  const S = await storyReady();
+  const pages = [];
+  // Группы идут сверху вниз: 10, 9,5, 9 ... 1.
+  groups.forEach(group => {
+    pages.push(...renderRatingBooksTierPages(group.rating, group.list, S));
+  });
+
+  const period = ratingBooksYear === RATING_BOOKS_ALL ? 'всё-время' : ratingBooksYear;
+  downloadCanvases(pages, 'книги-по-оценкам-' + period);
 }
 
 async function downloadChartStory() {
