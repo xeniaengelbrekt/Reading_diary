@@ -1074,6 +1074,100 @@
   .modal-close-btn:hover { color: var(--primary); border-color: var(--primary); }
   .modal-actions { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
 
+  /* Настройки: два смысловых раздела вместо длинного списка разрозненных блоков. */
+  .settings-layout { display: grid; gap: 16px; }
+  .settings-panel {
+    padding: 20px;
+    background: var(--sunken-soft);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .settings-panel-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .settings-index {
+    display: grid;
+    place-items: center;
+    flex: 0 0 32px;
+    height: 32px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    color: var(--muted);
+    font-family: var(--font-num);
+    font-size: calc(12px * var(--font-scale));
+  }
+  .settings-panel-heading h3 {
+    color: var(--text);
+    font-size: calc(17px * var(--font-scale));
+    font-weight: 600;
+    line-height: 1.25;
+    margin: 2px 0 4px;
+  }
+  .settings-panel-heading p,
+  .settings-control-heading p {
+    color: var(--muted);
+    font-size: calc(12px * var(--font-scale));
+    line-height: 1.45;
+    margin: 0;
+  }
+  .settings-control + .settings-control {
+    border-top: 1px solid var(--border);
+    margin-top: 18px;
+    padding-top: 18px;
+  }
+  .settings-control-heading { margin-bottom: 12px; }
+  .settings-control-heading h4,
+  .settings-data-card h4 {
+    color: var(--text-dim);
+    font-size: calc(14px * var(--font-scale));
+    font-weight: 600;
+    margin: 0 0 4px;
+  }
+  .settings-data-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .settings-data-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    padding: 16px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .settings-card-icon {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin-bottom: 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    color: var(--text-dim);
+    font-size: 18px;
+    line-height: 1;
+  }
+  .settings-data-card p {
+    color: var(--muted);
+    font-size: calc(12px * var(--font-scale));
+    line-height: 1.5;
+    margin: 4px 0 14px;
+    flex: 1;
+  }
+  .settings-data-card .modal-actions { margin-top: auto; }
+  @media (max-width: 600px) {
+    .settings-panel { padding: 15px; }
+    .settings-data-grid { grid-template-columns: 1fr; }
+  }
+
   /* Настройки — сетка тем */
   .theme-grid {
     display: grid;
@@ -1502,39 +1596,79 @@
     <button class="modal-close-btn" data-close="settings-modal">×</button>
     <h2>Настройки</h2>
 
-    <h3 class="section-title">Оформление</h3>
-    <div class="theme-grid" id="theme-grid"></div>
+    <div class="settings-layout">
+      <section class="settings-panel" aria-labelledby="settings-appearance-title">
+        <div class="settings-panel-heading">
+          <span class="settings-index">01</span>
+          <div>
+            <h3 id="settings-appearance-title">Внешний вид</h3>
+            <p>Настрой оформление и удобство чтения дневника</p>
+          </div>
+        </div>
 
-    <h3 class="section-title">Шрифт</h3>
-    <div class="theme-grid" id="font-grid"></div>
+        <div class="settings-control">
+          <div class="settings-control-heading">
+            <h4>Цветовая тема</h4>
+            <p>Меняет фон, акценты и оформление графиков</p>
+          </div>
+          <div class="theme-grid" id="theme-grid"></div>
+        </div>
 
-    <h3 class="section-title">Размер шрифта</h3>
-    <div class="rating-box">
-      <div class="rating-display">
-        <span class="num" id="font-size-num">100%</span>
-        <button type="button" class="secondary size-reset" id="font-size-reset">Сбросить</button>
-      </div>
-      <input type="range" id="font-size-range" min="70" max="160" step="5" value="100">
-    </div>
+        <div class="settings-control">
+          <div class="settings-control-heading">
+            <h4>Шрифт</h4>
+            <p>Выбери начертание для интерфейса</p>
+          </div>
+          <div class="theme-grid" id="font-grid"></div>
+        </div>
 
-    <h3 class="section-title">Прочитано — импорт из CSV</h3>
-    <p style="color: var(--muted); font-size: 13px; margin-bottom: 12px;">
-      Столбцы: название, автор, оценка, дата. Если даты нет — в таблице появится прочерк. Книги добавятся к уже существующим.
-    </p>
-    <div class="modal-actions">
-      <button class="secondary" id="btn-import-csv">Загрузить CSV</button>
-      <input type="file" id="import-csv-file" accept=".csv" style="display:none">
-    </div>
+        <div class="settings-control">
+          <div class="settings-control-heading">
+            <h4>Размер текста</h4>
+            <p>Общий масштаб надписей и элементов</p>
+          </div>
+          <div class="rating-box">
+            <div class="rating-display">
+              <span class="num" id="font-size-num">100%</span>
+              <button type="button" class="secondary size-reset" id="font-size-reset">Сбросить</button>
+            </div>
+            <input type="range" id="font-size-range" min="70" max="160" step="5" value="100">
+          </div>
+        </div>
+      </section>
 
-    <h3 class="section-title">Резервное копирование</h3>
-    <p style="color: var(--muted); font-size: 13px; margin-bottom: 12px;">
-      Данные хранятся в браузере. Рекомендуется время от времени сохранять копию в файл.
-      В копию попадают все сохранённые данные дневника.
-    </p>
-    <div class="modal-actions">
-      <button class="secondary" id="btn-export">Скачать копию</button>
-      <button class="secondary" id="btn-import">Загрузить из файла</button>
-      <input type="file" id="import-file" accept=".json" style="display:none">
+      <section class="settings-panel" aria-labelledby="settings-data-title">
+        <div class="settings-panel-heading">
+          <span class="settings-index">02</span>
+          <div>
+            <h3 id="settings-data-title">Данные и безопасность</h3>
+            <p>Импортируй список книг и сохраняй резервные копии</p>
+          </div>
+        </div>
+
+        <div class="settings-data-grid">
+          <div class="settings-data-card">
+            <div class="settings-card-icon">↥</div>
+            <h4>Импорт книг (CSV)</h4>
+            <p>Добавляет книги из таблицы к уже существующему списку. Нужны столбцы: название, автор, оценка и дата. Пустая дата допустима.</p>
+            <div class="modal-actions">
+              <button class="secondary" id="btn-import-csv">Загрузить CSV</button>
+              <input type="file" id="import-csv-file" accept=".csv" style="display:none">
+            </div>
+          </div>
+
+          <div class="settings-data-card">
+            <div class="settings-card-icon">◫</div>
+            <h4>Резервная копия</h4>
+            <p>Все данные дневника хранятся в этом браузере. Скачивай копию файла, чтобы не потерять книги при очистке данных браузера или смене устройства.</p>
+            <div class="modal-actions">
+              <button class="secondary" id="btn-export">Скачать копию</button>
+              <button class="secondary" id="btn-import">Загрузить копию</button>
+              <input type="file" id="import-file" accept=".json" style="display:none">
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
 </div>
@@ -3281,8 +3415,10 @@ const EXPORT_FORMATS = {
            h: 1920, scale: 1,      light: false, mono: false, decor: true,  suffix: '' },
   photo: { name: 'для печати в стиле темы (10х15)', hint: '1181 × 1772, 300 dpi',
            h: 1620, scale: 1.0936, light: false, mono: false, decor: true,  suffix: '-фото' },
-  bw:    { name: 'для печати на чб принтере (A5)',  hint: '1748 × 2480, 300 dpi',
-           h: 1532, scale: 1.6185, pad: 72, light: true, mono: true, decor: false, suffix: '-чб' }
+  bw:      { name: 'для печати на ч/б принтере (A5)', hint: '1748 × 2480, 300 dpi',
+             h: 1532, scale: 1.6185, pad: 72, light: true, mono: true, decor: false, suffix: '-чб' },
+  bwStory: { name: 'ч/б — удлинённый формат (9:16)', hint: '1080 × 1920 · белый лист, серые оттенки',
+             h: 1920, scale: 1, pad: 72, light: true, mono: true, decor: false, suffix: '-чб-сторис' }
 };
 let STORY_H = EXPORT_FORMATS.story.h;
 let exportFormat = 'story';
