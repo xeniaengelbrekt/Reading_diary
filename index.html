@@ -221,17 +221,16 @@
     --text: #1c2a16;
     --text-dim: #38502c;
     --muted: #5c7549;
-    --primary: #2f7a28;       /* сочная трава */
+    --primary: #2f7a28;
     --primary-soft: #23631e;
-    --secondary: #1e5b32;     /* густая листва */
+    --secondary: #1e5b32;
     --secondary-soft: #164727;
-    --tertiary: #517a26;      /* молодая трава */
+    --tertiary: #517a26;
     --danger: #c0392b;
     --nebula-1: rgba(150, 205, 110, 0.55);
     --nebula-2: rgba(90, 160, 70, 0.42);
     --primary-glow: rgba(47, 122, 40, 0.24);
     --secondary-glow: rgba(30, 91, 50, 0.20);
-    /* Заливки: зелень от светлой к тёмной */
     --scale-min: #a8d488;
     --scale-mid: #5faa46;
     --scale-max: #23662a;
@@ -254,6 +253,56 @@
     --shadow-strong: rgba(50, 68, 35, 0.20);
     --shadow-soft: rgba(50, 68, 35, 0.13);
     --picker-filter: none;
+  }
+
+  /* Светлые темы используют светлую системную схему выпадающих списков. */
+  body.theme-spring, body.theme-summer { --control-scheme: light; }
+
+  /* === ПАЛИТРА: ГРАФИТ — строгая монохромная тема === */
+  body.theme-graphite {
+    --bg-0: #101214;
+    --bg-1: #171A1C;
+    --bg-2: #23282A;
+    --card: rgba(38, 42, 44, 0.76);
+    --card-solid: #202426;
+    --border: rgba(220, 224, 221, 0.16);
+    --border-strong: rgba(220, 224, 221, 0.38);
+    --text: #F0F1EF;
+    --text-dim: #D0D3D0;
+    --muted: #A0A5A3;
+    --primary: #D3D6D3;
+    --primary-soft: #BBC0BD;
+    --secondary: #858C89;
+    --secondary-soft: #69716D;
+    --tertiary: #B4BBB7;
+    --danger: #C3C7C4;
+    --nebula-1: rgba(165, 173, 170, 0.16);
+    --nebula-2: rgba(210, 214, 210, 0.08);
+    --primary-glow: rgba(210, 214, 210, 0.20);
+    --secondary-glow: rgba(160, 168, 164, 0.16);
+    --scale-min: #676D6A;
+    --scale-mid: #999F9B;
+    --scale-max: #D3D7D3;
+    --scale-min-text: #858B88;
+    --scale-mid-text: #B2B7B4;
+    --scale-max-text: #E1E3E1;
+    --accent-from: #696F6C;
+    --accent-to: #AEB4B0;
+    --on-accent: #101214;
+    --sunken: rgba(0, 0, 0, 0.24);
+    --sunken-soft: rgba(0, 0, 0, 0.16);
+    --row-hover: rgba(255, 255, 255, 0.045);
+    --started-bg: rgba(220, 224, 221, 0.07);
+    --started-bg-hover: rgba(220, 224, 221, 0.12);
+    --grid-line: rgba(220, 224, 221, 0.08);
+    --marker: #E7E9E7;
+    --scroll-thumb: rgba(220, 224, 221, 0.22);
+    --scroll-thumb-hover: rgba(220, 224, 221, 0.40);
+    --overlay: rgba(0, 0, 0, 0.72);
+    --shadow-strong: rgba(0, 0, 0, 0.62);
+    --shadow-soft: rgba(0, 0, 0, 0.32);
+    --picker-filter: invert(1) brightness(0.8);
+    --control-scheme: dark;
   }
 
   html, body { min-height: 100%; }
@@ -401,6 +450,20 @@
   input:focus, select:focus {
     outline: none; border-color: var(--secondary);
     box-shadow: 0 0 0 3px var(--secondary-glow);
+  }
+  /* Явно задаём цвета выпадающего списка, включая системное меню option. */
+  select {
+    background-color: var(--card-solid);
+    color: var(--text);
+    color-scheme: var(--control-scheme, dark);
+  }
+  select option {
+    background-color: var(--card-solid);
+    color: var(--text);
+  }
+  select option:checked {
+    background-color: var(--secondary-soft);
+    color: var(--on-accent);
   }
   input[type="month"]::-webkit-calendar-picker-indicator,
   input[type="date"]::-webkit-calendar-picker-indicator {
@@ -830,26 +893,51 @@
     font-family: var(--font-num);
   }
   .month-tabs button.active .mt-count { color: var(--primary); }
+
+  /* В пятой теме активные и пустые вкладки тоже остаются строго серыми. */
+  body.theme-graphite .month-tabs button.active {
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: 0 0 16px rgba(255, 255, 255, 0.06);
+  }
+  body.theme-graphite .month-tabs button.empty {
+    color: rgba(210, 214, 212, 0.38);
+  }
   @media (max-width: 650px) {
     .month-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   }
 
-  /* Оценки в одну строку: на узких экранах список прокручивается по горизонтали. */
+  /* Шкала оценок занимает всю ширину строки: все 19 значений видны сразу. */
   .rating-book-tabs {
-    display: flex;
-    flex-wrap: nowrap;
+    display: grid;
+    grid-template-columns: repeat(19, minmax(0, 1fr));
+    width: 100%;
+    min-width: 0;
     gap: 4px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
+    overflow: visible;
     padding-bottom: 14px;
   }
-  .rating-book-tabs button { flex: 0 0 48px; }
+  .rating-book-tabs button {
+    min-width: 0;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
   .rating-book-tabs button .mt-name {
     text-transform: none;
     letter-spacing: 0;
+    white-space: nowrap;
+    font-size: calc(12px * var(--font-scale));
   }
   .rating-book-tabs button.empty { opacity: 0.62; }
+  @media (max-width: 900px) {
+    .rating-book-tabs {
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: thin;
+    }
+    .rating-book-tabs button { flex: 0 0 52px; }
+  }
 
   .shelf-corner-title {
     margin: 32px 0 16px;
@@ -1199,7 +1287,10 @@
     </div>
 
     <div class="chart-section">
-      <h3 style="margin-bottom: 20px">По месяцам</h3>
+      <div class="chart-header">
+        <h3>По месяцам</h3>
+        <button class="secondary" onclick="askExportFormat(downloadAllMonthsStory)" title="Скачать все месяцы выбранного года">Скачать всё</button>
+      </div>
       <div class="month-tabs" id="month-tabs"></div>
       <div id="month-detail"></div>
     </div>
@@ -1459,7 +1550,8 @@ const THEMES = [
   { id: 'autumn', name: 'Осенний', colors: ['#2e0f18', '#ffa64d', '#db5c6d', '#aecb72'] },
   { id: 'winter', name: 'Зимний',  colors: ['#152634', '#7ecbf2', '#93a7c2', '#a9e4ea'] },
   { id: 'spring', name: 'Весенний', colors: ['#e4f0e2', '#82c795', '#f0a8c6', '#5f9a6d'] },
-  { id: 'summer', name: 'Летний',  colors: ['#dceccd', '#a8d488', '#5faa46', '#23662a'] }
+  { id: 'summer', name: 'Летний',  colors: ['#dceccd', '#a8d488', '#5faa46', '#23662a'] },
+  { id: 'graphite', name: 'Графит', colors: ['#101214', '#292D2F', '#858C89', '#F0F1EF'] }
 ];
 const THEME_KEY = 'reading-journal-theme';
 const DEFAULT_THEME = 'autumn';
@@ -1627,7 +1719,7 @@ function renderFalling() {
   if (!field) return;
   // весной и летом фон оставляем пустым
   const cls = document.body.classList;
-  if (cls.contains('theme-spring') || cls.contains('theme-summer')) {
+  if (cls.contains('theme-spring') || cls.contains('theme-summer') || cls.contains('theme-graphite')) {
     field.replaceChildren();
     return;
   }
@@ -2565,7 +2657,7 @@ let ratingBooksYear = RATING_BOOKS_ALL;
 let currentRatingBooksTier = 10;
 
 function ratingBooksPeriodLabel() {
-  return ratingBooksYear === RATING_BOOKS_ALL ? 'за всё время' : 'за ' + ratingBooksYear;
+  return ratingBooksYear === RATING_BOOKS_ALL ? '' : ratingBooksYear;
 }
 
 function ratingBooksForPeriod() {
@@ -3118,7 +3210,7 @@ function wrapLines(ctx, text, maxW) {
 function storyDecor(ctx, W, H, winter) {
   const cls = document.body.classList;
   // весной и летом картинка без украшений на фоне
-  if (cls.contains('theme-spring') || cls.contains('theme-summer')) return;
+  if (cls.contains('theme-spring') || cls.contains('theme-summer') || cls.contains('theme-graphite')) return;
   // положение по вертикали задаём долей высоты — тогда декор одинаково
   // ложится и на длинную сторис, и на более короткое фото 10×15
   if (winter) {
@@ -3385,7 +3477,7 @@ function askExportFormat(fn) {
 
 /* Скачивание набора картинок. Браузер не любит пачку загрузок подряд,
    поэтому разносим их по времени. */
-function downloadCanvases(canvases, baseName) {
+function downloadCanvases(canvases, baseName, pageNames = null) {
   canvases.forEach((c, i) => {
     setTimeout(() => {
       c.toBlob(blob => {
@@ -3393,9 +3485,10 @@ function downloadCanvases(canvases, baseName) {
         const a = document.createElement('a');
         a.href = url;
         const suffix = EXPORT_FORMATS[exportFormat].suffix;
-        a.download = canvases.length > 1
-          ? `${baseName}${suffix}-${i + 1}.png`
-          : `${baseName}${suffix}.png`;
+        const outputName = pageNames && pageNames[i]
+          ? pageNames[i]
+          : canvases.length > 1 ? `${baseName}-${i + 1}` : baseName;
+        a.download = `${outputName}${suffix}.png`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }, 'image/png');
@@ -3404,13 +3497,13 @@ function downloadCanvases(canvases, baseName) {
   toast(canvases.length > 1 ? `Сохраняю картинок: ${canvases.length}` : 'Картинка сохранена');
 }
 
-async function renderMonthStoryPages() {
-  const [y, m] = currentMonthTab.split('-');
+async function renderMonthStoryPages(monthKey = currentMonthTab, preparedStyle = null) {
+  const [y, m] = monthKey.split('-');
   const monthIdx = parseInt(m) - 1;
-  const list = books.filter(b => b.date === currentMonthTab).sort((a, b) => b.rating - a.rating);
+  const list = books.filter(b => b.date === monthKey).sort((a, b) => b.rating - a.rating);
   if (!list.length) return [];
 
-  const S = await storyReady();
+  const S = preparedStyle || await storyReady();
   const innerW = STORY_W - storyPadding() * 2;
   const listTop = 340, listBottom = S.F.h - 40;
   const probe = document.createElement('canvas').getContext('2d');
@@ -3433,6 +3526,36 @@ async function downloadMonthStory() {
   if (!pages.length) { toast('В этом месяце нет книг'); return; }
   const [y, m] = currentMonthTab.split('-');
   downloadCanvases(pages, `${MONTHS_FULL[parseInt(m) - 1].toLowerCase()}-${y}`);
+}
+  
+async function downloadAllMonthsStory() {
+  const year = document.getElementById('year-select').value;
+  const monthKeys = Array.from({ length: 12 }, (_, i) =>
+    `${year}-${String(i + 1).padStart(2, '0')}`
+  ).filter(monthKey => books.some(book => book.date === monthKey));
+
+  if (!monthKeys.length) {
+    toast('За этот год нет книг');
+    return;
+  }
+
+  const S = await storyReady();
+  const pages = [];
+  const fileNames = [];
+
+  for (const monthKey of monthKeys) {
+    const monthPages = await renderMonthStoryPages(monthKey, S);
+    const [y, m] = monthKey.split('-');
+    const monthName = MONTHS_FULL[parseInt(m, 10) - 1].toLowerCase();
+    monthPages.forEach((page, pageIndex) => {
+      pages.push(page);
+      fileNames.push(monthPages.length > 1
+        ? `${monthName}-${y}-${pageIndex + 1}`
+        : `${monthName}-${y}`);
+    });
+  }
+
+  downloadCanvases(pages, `прочитано-по-месяцам-${year}`, fileNames);
 }
 
 /* Общая отрисовка списка книг для картинок */
@@ -3630,6 +3753,35 @@ async function downloadRatingDistStory() {
 }
 
 
+
+const GRAPHITE_RATING_EXPORT_STOPS = [
+  { value: 1, rgb: [185, 94, 92] },
+  { value: 4, rgb: [201, 135, 104] },
+  { value: 6, rgb: [208, 177, 106] },
+  { value: 8, rgb: [148, 169, 108] },
+  { value: 10, rgb: [71, 124, 85] }
+];
+
+function graphiteRatingExportAccent(rating, S) {
+  // Чёрно-белый A5 остаётся монохромным; другие темы сохраняют свои цвета.
+  if (S.mono || !document.body.classList.contains('theme-graphite')) return S.primary;
+
+  let index = 0;
+  while (index < GRAPHITE_RATING_EXPORT_STOPS.length - 2 &&
+         rating > GRAPHITE_RATING_EXPORT_STOPS[index + 1].value) index++;
+  const lower = GRAPHITE_RATING_EXPORT_STOPS[index];
+  const upper = GRAPHITE_RATING_EXPORT_STOPS[index + 1];
+  const t = Math.max(0, Math.min(1,
+    (rating - lower.value) / (upper.value - lower.value)
+  ));
+  // Немного высветляем природные оттенки для контрастного заголовка на тёмном фоне.
+  const rgb = lower.rgb.map((value, i) => {
+    const base = value + (upper.rgb[i] - value) * t;
+    return Math.round(base + (255 - base) * 0.24);
+  });
+  return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+}
+
 /* ============ ЭКСПОРТ СПИСКОВ ПО ОЦЕНКАМ ============ */
 function renderRatingBooksTierPages(rating, list, S) {
   if (!list.length) return [];
@@ -3638,17 +3790,23 @@ function renderRatingBooksTierPages(rating, list, S) {
   const innerW = STORY_W - pad * 2;
   const listTop = 340, listBottom = S.F.h - 40;
   const probe = document.createElement('canvas').getContext('2d');
+  // Оценка уже указана в заголовке листа, поэтому список не резервирует колонку баллов.
   const layouts = layoutStoryPages(
-    probe, list, S.fam, innerW, listBottom - listTop
+    probe, list, S.fam, innerW, listBottom - listTop, true
   );
-  const subtitle = list.length + ' ' +
-    plural(list.length, 'книга', 'книги', 'книг') +
-    ' · ' + ratingBooksPeriodLabel();
+
+  const countLabel = list.length + ' ' + plural(list.length, 'книга', 'книги', 'книг');
+  const periodLabel = ratingBooksPeriodLabel();
+  const subtitle = countLabel + (periodLabel ? ' · ' + periodLabel : '');
+  const accent = graphiteRatingExportAccent(rating, S);
+  const pageStyle = accent === S.primary
+    ? S
+    : { ...S, primary: accent, border: withAlpha(accent, 0.62) };
 
   return layouts.map(layout => {
     const { canvas, ctx } = storyCanvas(S);
-    storyHeader(ctx, S, tierTitle(rating), subtitle);
-    drawStoryList(ctx, S, layout, listTop, true);
+    storyHeader(ctx, pageStyle, tierTitle(rating), subtitle);
+    drawStoryList(ctx, S, layout, listTop, false);
     return canvas;
   });
 }
