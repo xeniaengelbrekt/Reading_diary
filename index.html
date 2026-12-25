@@ -2017,6 +2017,11 @@ function renderBooksSummary() {
   `;
 }
 
+function compareBookTitles(a, b) {
+  return a.title.localeCompare(b.title, 'ru') ||
+    a.author.localeCompare(b.author, 'ru');
+}
+
 function renderBooks() {
   renderBooksSummary();
   const container = document.getElementById('books-container');
@@ -2044,9 +2049,9 @@ function renderBooks() {
       if (aEmpty && bEmpty) return 0;
       return sort === 'date-desc' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date);
     }
-    if (sort === 'rating-desc') return b.rating - a.rating || a.title.localeCompare(b.title, 'ru');
-    if (sort === 'rating-asc') return a.rating - b.rating || a.title.localeCompare(b.title, 'ru');
-    if (sort === 'title') return a.title.localeCompare(b.title, 'ru');
+    if (sort === 'rating-desc') return b.rating - a.rating || compareBookTitles(a, b);
+    if (sort === 'rating-asc') return a.rating - b.rating || compareBookTitles(a, b);
+    if (sort === 'title') return compareBookTitles(a, b);
     if (sort === 'author') return a.author.localeCompare(b.author, 'ru');
     return 0;
   });
@@ -2803,9 +2808,7 @@ function ratingBooksForPeriod() {
 function ratingBooksForTier(rating) {
   return ratingBooksForPeriod()
     .filter(book => Math.round(Number(book.rating) * 2) / 2 === rating)
-    .sort((a, b) =>
-      a.author.localeCompare(b.author, 'ru') ||
-      a.title.localeCompare(b.title, 'ru'));
+    .sort(compareBookTitles);
 }
 
 function renderRatingBooksYearSelect() {
@@ -3379,6 +3382,14 @@ function layoutStoryPages(ctx, list, fam, innerW, availH, noRating) {
     ctx.font = `${RATING_SIZE}px ${fam}`;
     const textW = noRating ? innerW : innerW - (ctx.measureText('10,0').width + 28);
     const rows = items.map(b => {
+      if (b && b._sectionTitle) {
+        const sectionSize = Math.round(SIZE * 0.78);
+        ctx.font = `${sectionSize}px ${fam}`;
+        const sectionLines = wrapLines(ctx, b._sectionTitle, innerW);
+        const h = Math.max(SIZE * 1.4, sectionLines.length * sectionSize * 1.2 + SIZE * 0.25);
+        return { sectionTitle: b._sectionTitle, sectionLines, sectionSize, h };
+      }
+
       ctx.font = `${SIZE}px ${fam}`;
       const lines = wrapLines(ctx, b.title, textW);
       // авторов у сборника бывает много — их тоже переносим, а не обрезаем
@@ -3397,6 +3408,13 @@ function layoutStoryPages(ctx, list, fam, innerW, availH, noRating) {
   while (rest.length && guard++ < 200) {
     let take = rest.length;
     while (take > 1 && measure(rest.slice(0, take)).total > availH) take--;
+
+    // Не оставляем заголовок оценки внизу страницы без первой книги.
+    if (take < rest.length && rest[take - 1] && rest[take - 1]._sectionTitle) take--;
+    if (take < 1) take = 1;
+    if (rest[0] && rest[0]._sectionTitle && take === 1 && rest.length > 1 &&
+        measure(rest.slice(0, 2)).total <= availH) take = 2;
+
     pages.push(measure(rest.slice(0, take)));
     rest = rest.slice(take);
   }
@@ -3416,7 +3434,7 @@ const EXPORT_FORMATS = {
   photo: { name: 'для печати в стиле темы (10х15)', hint: '1181 × 1772, 300 dpi',
            h: 1620, scale: 1.0936, light: false, mono: false, decor: true,  suffix: '-фото' },
   bw:      { name: 'для печати на ч/б принтере (A5)', hint: '1748 × 2480, 300 dpi',
-             h: 1532, scale: 1.6185, pad: 72, light: true, mono: true, decor: false, suffix: '-чб' },
+             h: 1532, scale: 1.6185, pad: 140, light: true, mono: true, decor: false, suffix: '-чб' },
   bwStory: { name: 'ч/б — удлинённый формат (9:16)', hint: '1080 × 1920 · белый лист, серые оттенки',
              h: 1920, scale: 1, pad: 72, light: true, mono: true, decor: false, suffix: '-чб-сторис' }
 };
@@ -3697,19 +3715,29 @@ async function downloadAllMonthsStory() {
 /* Общая отрисовка списка книг для картинок */
 function drawStoryList(ctx, S, L, listTop, withRating) {
   let cy = listTop;
-  L.rows.forEach(({ book, lines, authorLines, h }, i) => {
-    ctx.textAlign = 'left';
-    ctx.font = `${L.size}px ${S.fam}`;
-    lines.forEach((ln, k) => inkText(ctx, S, ln, storyPadding(), cy + L.size * (0.86 + k * 1.16), L.size, S.text));
+  L.rows.forEach((row, i) => {
+    const { book, lines, authorLines, h } = row;
 
-    const afterTitle = cy + lines.length * L.size * 1.16;
-    ctx.font = `${L.authorSize}px ${S.fam}`;
-    authorLines.forEach((ln, k) => inkText(ctx, S, ln, storyPadding(), afterTitle + L.authorSize * (0.86 + k * 1.25), L.authorSize, S.muted));
+    if (row.sectionTitle) {
+      ctx.textAlign = 'left';
+      ctx.font = `${row.sectionSize}px ${S.fam}`;
+      row.sectionLines.forEach((ln, k) =>
+        inkText(ctx, S, ln, storyPadding(), cy + row.sectionSize * (0.9 + k * 1.2), row.sectionSize, S.primary)
+      );
+    } else {
+      ctx.textAlign = 'left';
+      ctx.font = `${L.size}px ${S.fam}`;
+      lines.forEach((ln, k) => inkText(ctx, S, ln, storyPadding(), cy + L.size * (0.86 + k * 1.16), L.size, S.text));
 
-    if (withRating) {
-      ctx.textAlign = 'right';
-      ctx.font = `${L.ratingSize}px ${S.fam}`;
-      inkText(ctx, S, formatRating(book.rating), STORY_W - storyPadding(), cy + L.size * 0.86, L.ratingSize, exportRatingColor(book.rating, S));
+      const afterTitle = cy + lines.length * L.size * 1.16;
+      ctx.font = `${L.authorSize}px ${S.fam}`;
+      authorLines.forEach((ln, k) => inkText(ctx, S, ln, storyPadding(), afterTitle + L.authorSize * (0.86 + k * 1.25), L.authorSize, S.muted));
+
+      if (withRating) {
+        ctx.textAlign = 'right';
+        ctx.font = `${L.ratingSize}px ${S.fam}`;
+        inkText(ctx, S, formatRating(book.rating), STORY_W - storyPadding(), cy + L.size * 0.86, L.ratingSize, exportRatingColor(book.rating, S));
+      }
     }
 
     cy += h + L.gap;
@@ -3919,7 +3947,7 @@ function graphiteRatingExportAccent(rating, S) {
 }
 
 /* ============ ЭКСПОРТ СПИСКОВ ПО ОЦЕНКАМ ============ */
-function renderRatingBooksTierPages(rating, list, S) {
+function renderRatingBooksTierPages(rating, list, S, titleOverride = null) {
   if (!list.length) return [];
 
   const pad = storyPadding();
@@ -3931,9 +3959,11 @@ function renderRatingBooksTierPages(rating, list, S) {
     probe, list, S.fam, innerW, listBottom - listTop, true
   );
 
-  const countLabel = list.length + ' ' + plural(list.length, 'книга', 'книги', 'книг');
+  const bookCount = list.filter(item => !item._sectionTitle).length;
+  const countLabel = bookCount + ' ' + plural(bookCount, 'книга', 'книги', 'книг');
   const periodLabel = ratingBooksPeriodLabel();
   const subtitle = countLabel + (periodLabel ? ' · ' + periodLabel : '');
+  const headerTitle = titleOverride || tierTitle(rating);
   const accent = graphiteRatingExportAccent(rating, S);
   const pageStyle = accent === S.primary
     ? S
@@ -3941,7 +3971,7 @@ function renderRatingBooksTierPages(rating, list, S) {
 
   return layouts.map(layout => {
     const { canvas, ctx } = storyCanvas(S);
-    storyHeader(ctx, pageStyle, tierTitle(rating), subtitle);
+    storyHeader(ctx, pageStyle, headerTitle, subtitle);
     drawStoryList(ctx, S, layout, listTop, false);
     return canvas;
   });
@@ -3962,9 +3992,32 @@ async function downloadSelectedRatingBooksStory() {
 }
 
 async function downloadAllRatingBooksStory() {
-  const groups = RATING_BOOK_LEVELS
+  const highGroups = RATING_BOOK_LEVELS
+    .filter(rating => rating > 7.5)
     .map(rating => ({ rating, list: ratingBooksForTier(rating) }))
     .filter(group => group.list.length);
+
+  const lowGroups = RATING_BOOK_LEVELS
+    .filter(rating => rating <= 7.5)
+    .map(rating => ({ rating, list: ratingBooksForTier(rating) }))
+    .filter(group => group.list.length);
+
+  const groups = highGroups.map(group => ({
+    ...group,
+    title: tierTitle(group.rating)
+  }));
+
+  if (lowGroups.length) {
+    const combinedLowList = lowGroups.flatMap(group => [
+      { _sectionTitle: tierTitle(group.rating) },
+      ...group.list
+    ]);
+    groups.push({
+      rating: 7.5,
+      title: '7,5 и ниже',
+      list: combinedLowList
+    });
+  }
 
   if (!groups.length) {
     toast('Нет книг для экспорта');
@@ -3973,9 +4026,9 @@ async function downloadAllRatingBooksStory() {
 
   const S = await storyReady();
   const pages = [];
-  // Группы идут сверху вниз: 10, 9,5, 9 ... 1.
+  // Сначала отдельные группы от 10 до 8, затем единый раздел «7,5 и ниже».
   groups.forEach(group => {
-    pages.push(...renderRatingBooksTierPages(group.rating, group.list, S));
+    pages.push(...renderRatingBooksTierPages(group.rating, group.list, S, group.title));
   });
 
   const period = ratingBooksYear === RATING_BOOKS_ALL ? 'всё-время' : ratingBooksYear;
