@@ -3632,9 +3632,18 @@ function askExportFormat(fn) {
 /* Скачивание набора картинок. Браузер не любит пачку загрузок подряд,
    поэтому разносим их по времени. */
 function downloadCanvases(canvases, baseName, pageNames = null) {
+  // Чуть увеличиваем интервал и добавляем ссылку в документ:
+  // браузеры надёжнее обрабатывают большую очередь отдельных скачиваний.
+  const DOWNLOAD_INTERVAL = 900;
+
   canvases.forEach((c, i) => {
     setTimeout(() => {
       c.toBlob(blob => {
+        if (!blob) {
+          toast('Не удалось подготовить одну из страниц экспорта');
+          return;
+        }
+
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -3643,12 +3652,18 @@ function downloadCanvases(canvases, baseName, pageNames = null) {
           ? pageNames[i]
           : canvases.length > 1 ? `${baseName}-${i + 1}` : baseName;
         a.download = `${outputName}${suffix}.png`;
+        a.style.display = 'none';
+        document.body.appendChild(a);
         a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
       }, 'image/png');
-    }, i * 450);
+    }, i * DOWNLOAD_INTERVAL);
   });
-  toast(canvases.length > 1 ? `Сохраняю картинок: ${canvases.length}` : 'Картинка сохранена');
+
+  toast(canvases.length > 1
+    ? `Сохраняю картинок: ${canvases.length}. Файлы будут скачиваться по очереди.`
+    : 'Картинка сохранена');
 }
 
 async function renderMonthStoryPages(monthKey = currentMonthTab, preparedStyle = null) {
@@ -3988,7 +4003,10 @@ async function downloadSelectedRatingBooksStory() {
   const pages = renderRatingBooksTierPages(currentRatingBooksTier, list, S);
   const period = ratingBooksYear === RATING_BOOKS_ALL ? 'всё-время' : ratingBooksYear;
   const ratingName = tierLabel(currentRatingBooksTier).replace(',', '-');
-  downloadCanvases(pages, 'книги-' + ratingName + '-' + period);
+  const pageNames = pages.map((page, index) =>
+    `оценка-${ratingName}_лист-${String(index + 1).padStart(2, '0')}-${period}`
+  );
+  downloadCanvases(pages, 'книги-' + ratingName + '-' + period, pageNames);
 }
 
 async function downloadAllRatingBooksStory() {
@@ -4026,13 +4044,26 @@ async function downloadAllRatingBooksStory() {
 
   const S = await storyReady();
   const pages = [];
-  // Сначала отдельные группы от 10 до 8, затем единый раздел «7,5 и ниже».
+  const pageNames = [];
+
+  // Для каждой оценки нумерация листов начинается заново.
+  // Объединённая нижняя группа получает собственный префикс.
   groups.forEach(group => {
-    pages.push(...renderRatingBooksTierPages(group.rating, group.list, S, group.title));
+    const groupPages = renderRatingBooksTierPages(group.rating, group.list, S, group.title);
+    const fileKey = group.title === '7,5 и ниже'
+      ? 'оценка-7-5-и-ниже'
+      : 'оценка-' + tierLabel(group.rating).replace(',', '-');
+
+    groupPages.forEach((page, index) => {
+      pages.push(page);
+      pageNames.push(`${fileKey}_лист-${String(index + 1).padStart(2, '0')}`);
+    });
   });
 
   const period = ratingBooksYear === RATING_BOOKS_ALL ? 'всё-время' : ratingBooksYear;
-  downloadCanvases(pages, 'книги-по-оценкам-' + period);
+  // Период добавляем в каждое имя: повторный экспорт не создаёт неоднозначных файлов.
+  const namedPages = pageNames.map(name => `${name}-${period}`);
+  downloadCanvases(pages, 'книги-по-оценкам-' + period, namedPages);
 }
 
 async function downloadChartStory() {
